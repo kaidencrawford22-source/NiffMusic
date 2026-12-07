@@ -16,27 +16,16 @@
 
 </div>
 
-> [!NOTE]
-> NiffMusic combines Dial Music and Vivi Music. It builds on [BitChord](https://github.com/kushagrasinghx/BitChord) by [kushagrasinghx](https://github.com/kushagrasinghx), keeping its playback engine, Hi-Res audio, crossfade, word-synced lyrics, Spotify and scrobbling. This page covers what NiffMusic adds or changes. For the full upstream feature list, see the [original README](https://github.com/kushagrasinghx/BitChord#features).
-
-> [!IMPORTANT]
-> Not affiliated with, endorsed by, or connected to YouTube or Google in any way. Use it at your own discretion.
-
 ---
 
 ## Screenshots
 
 <div align="center">
 
-<img src="docs/screenshots/home-dials.jpg" width="100%" alt="Home: the speed dial in dark and light themes, the Mixes Dial and the artist dial" />
-
-<img src="docs/screenshots/library.jpg" width="100%" alt="Library: For You, the Library, the songs list and the song details compare page" />
-
-<img src="docs/screenshots/pages-wide.jpg" width="100%" alt="Pages: a playlist, an album and an artist" />
-
-<img src="docs/screenshots/player.jpg" width="100%" alt="Player: now playing, Canvas, the queue, and the sideways player with video and lyrics" />
-
-<img src="docs/screenshots/customize.jpg" width="100%" alt="Customize: speed dial options, Liquid Glass settings, app icons, progress bar styles, and the Glass, Frost and Solid app styles in dark and light" />
+<img src="docs/screenshots/home.png" width="24%" alt="Home: the dial" />
+<img src="docs/screenshots/player.png" width="24%" alt="Player: now playing" />
+<img src="docs/screenshots/player-2.png" width="24%" alt="Player: lyrics" />
+<img src="docs/screenshots/player-3.png" width="24%" alt="Player: another view" />
 
 </div>
 
@@ -46,10 +35,11 @@
 
 ### Home
 - **Speed dial.** Your pinned songs, albums, playlists and artists in a grid, the first thing you see. Hold a tile to move it or open its menu.
-- **Mixes Dial.** A page of mixes from Spotify and YouTube Music, one swipe away.
+- **Mixes dial.** A page of mixes from Spotify and YouTube Music, one swipe away.
 - **Artist dial.** The artists you pin and play most.
 - **I'm Feeling Lucky.** A die that starts a radio from something you've liked or played lately.
-- **For You.** New releases, recents and recommendations below the dials.
+- **Explore.** Moods and genres below the dials, with the ones you care about pinned to the top.
+- **For You.** New releases, recents and recommendations.
 
 ### Library
 - **One library.** Your YouTube Music library, uploads, device files, downloads and Spotify together.
@@ -63,6 +53,16 @@
 - **Queue.** What's next, with the controls still in reach.
 - **Sideways.** Video on the left, lyrics on the right.
 
+### Spotify
+- **Spotify as a real source.** With the on-device engine enabled, Spotify rows play Spotify audio. Without it they still find another source by matching.
+- **Play counts and listeners.** Song rows show YouTube Music's play counts or Spotify's exact ones, and artist pages show subscribers and monthly listeners.
+
+### Sync and backup
+- **Cloud Sync.** Sync your settings, song fixes, playlists and listening with Google Drive, WebDAV or a folder.
+- **Every device counts.** Each device keeps its own listening data, and the totals add all devices up.
+- **Transfer your setup.** Send it to another phone or tablet on the same Wi-Fi, encrypted end to end.
+- **Backups.** Export and restore everything as one file, automatically or by hand.
+
 ### Customize
 - **Theme and style.** System, Light or Dark, in Glass, Frost or Solid, with adjustable transparency, blur and saturation.
 - **App icon.** Four colours, dark or bright.
@@ -70,7 +70,9 @@
 - **Dials.** Choose the picks, grid size, tile names and tile style.
 - **Navigation bar.** Reorder the tabs and choose the start screen.
 
-And more, on top of the playback engine it inherits.
+### Shortcuts
+- **Hold a tab** for its shortcuts: Home for Speed dials or Explore, Library for Songs, Artists or Albums.
+- **Hold an Explore category** to pin it to the top; its menu unpins it or moves it to the front.
 
 ---
 
@@ -101,7 +103,7 @@ If you like BitChord, consider [supporting its author](https://github.com/kushag
 
 ## Disclaimer
 
-NiffMusic is an independent, community-driven third-party audio player and client. It is **not** associated with Google LLC, YouTube Music, Deezer, Telegram, or any of their parent companies. It does not host, upload, or store copyrighted music files, and it is provided for personal, educational and fair-use purposes. You are responsible for ensuring your use follows your local copyright laws and the YouTube Terms of Service.
+NiffMusic is an independent, community-driven third-party audio player and client. It is **not** associated with Google LLC, YouTube Music, Spotify, Deezer, Telegram, or any of their parent companies. It does not host, upload, or store copyrighted music files, and it is provided for personal, educational and fair-use purposes. You are responsible for ensuring your use follows your local copyright laws and the terms of service of the services you use it with.
 
 ## License
 
