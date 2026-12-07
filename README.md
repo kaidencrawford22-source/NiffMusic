@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dial-logo-dark.png" />
-  <img src="docs/dial-logo-light.png" alt="NiffMusic" width="320" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/niff-logo-dark.png" />
+  <img src="docs/niff-logo-light.png" alt="NiffMusic" width="320" />
 </picture>
 
 ### NiffMusic
@@ -111,8 +111,6 @@ Licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE).
 
 <div align="center">
 
-<a href="https://www.paypal.com/donate/?hosted_button_id=QA4XFTMJH98NU"><img src="docs/support-dial.png" width="460" alt="Support NiffMusic: donate with PayPal" /></a>
-
-<sub>NiffMusic and all of its features are free. Donations are optional and unlock nothing.</sub>
+<sub>NiffMusic and all of its features are free.</sub>
 
 </div>
