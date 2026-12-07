@@ -34,7 +34,6 @@
 ## Features
 
 ### Home
-- **Speed dial.** Your pinned songs, albums, playlists and artists in a grid, the first thing you see. Hold a tile to move it or open its menu.
 - **Mixes dial.** A page of mixes from Spotify and YouTube Music, one swipe away.
 - **Artist dial.** The artists you pin and play most.
 - **I'm Feeling Lucky.** A die that starts a radio from something you've liked or played lately.
@@ -71,7 +70,7 @@
 - **Navigation bar.** Reorder the tabs and choose the start screen.
 
 ### Shortcuts
-- **Hold a tab** for its shortcuts: Home for Speed dials or Explore, Library for Songs, Artists or Albums.
+- **Hold a tab** for its shortcuts: Home for Explore, Library for Songs, Artists or Albums.
 - **Hold an Explore category** to pin it to the top; its menu unpins it or moves it to the front.
 
 ---
