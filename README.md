@@ -9,8 +9,8 @@
 
 ### Your music is calling
 
-[![Latest release](https://img.shields.io/github/v/release/steeben/Dial?style=for-the-badge&labelColor=0d1117)](https://github.com/steeben/Dial/releases)
-[![License](https://img.shields.io/github/license/steeben/Dial?style=for-the-badge&labelColor=0d1117)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/kaidencrawford22-source/NiffMusic?style=for-the-badge&labelColor=0d1117)](https://github.com/kaidencrawford22-source/NiffMusic/releases)
+[![License](https://img.shields.io/github/license/kaidencrawford22-source/NiffMusic?style=for-the-badge&labelColor=0d1117)](LICENSE)
 
 [**Screenshots**](#screenshots) · [**Features**](#features) · [**Install**](#install-and-updates) · [**Credits**](#credits)
 
@@ -76,7 +76,7 @@ And more, on top of the playback engine it inherits.
 
 ## Install and updates
 
-Download the latest APK from the [Releases](https://github.com/steeben/Dial/releases) page. Each release has four APK files:
+Download the latest APK from the [Releases](https://github.com/kaidencrawford22-source/NiffMusic/releases) page. Each release has four APK files:
 
 - **arm64-v8a.** For most phones. Try this file first.
 - **armeabi-v7a.** For phones with a 32-bit system. Many Android Go phones are in this group. Use this file if the first file does not install.
