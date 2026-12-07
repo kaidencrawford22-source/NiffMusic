@@ -1,0 +1,2391 @@
+package com.music.bitchord.ui.screens
+
+import com.music.bitchord.ui.components.menuAnchor
+import com.music.bitchord.ui.components.pageAccent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import com.music.bitchord.ui.components.longPressMenuClickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import com.music.bitchord.ui.components.AlphabetIndexer
+import com.music.bitchord.ui.components.sortedByIndexKey
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import com.music.bitchord.data.OfflinePlaylist
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.music.bitchord.data.AlbumArtChoices
+import com.music.bitchord.data.LibraryArtists
+import com.music.bitchord.data.model.BrowseType
+import dev.chrisbanes.haze.HazeState
+import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.R
+import com.music.bitchord.ui.components.ExplicitSongTitle
+import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.isSameTrackAs
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.LibraryViewType
+import com.music.bitchord.data.settings.LocalMusicSort
+import com.music.bitchord.data.settings.LocalMusicSortField
+import com.music.bitchord.data.settings.afterTapOn
+import com.music.bitchord.data.settings.field
+import com.music.bitchord.data.settings.isFlipped
+import com.music.bitchord.download.DownloadedCollection
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material3.CircularProgressIndicator
+import com.music.bitchord.download.DownloadState
+import com.music.bitchord.download.Downloads
+import com.music.bitchord.ui.components.MessageState
+import com.music.bitchord.ui.components.PlayingAccent
+import com.music.bitchord.ui.components.frostedSurfaceColor
+import com.music.bitchord.ui.components.PAGE_GUTTER
+import com.music.bitchord.ui.components.hangIntoGutter
+import com.music.bitchord.ui.components.NUMBERED_ROW_DIVIDER_INSET
+import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
+import com.music.bitchord.ui.components.SongRow
+import com.music.bitchord.ui.components.SearchPlayingBars
+import com.music.bitchord.ui.components.rememberRemoteArtworkUrl
+import com.music.bitchord.ui.components.thumbnailBorder
+import com.music.bitchord.ui.components.TopBarContentGap
+import com.music.bitchord.ui.components.PublishListSelection
+import com.music.bitchord.ui.components.SelectionAction
+import com.music.bitchord.ui.components.topBarHeight
+import com.music.bitchord.ui.haptics.Haptic
+import com.music.bitchord.ui.haptics.rememberHaptics
+import com.music.bitchord.ui.icons.BitChordIcons
+import java.util.Locale
+
+internal const val LOCAL_TAB_SONGS = 0
+internal const val LOCAL_TAB_ARTISTS = 1
+internal const val LOCAL_TAB_ALBUMS = 2
+// The offline player's two: only on the whole-device page — see [devicePlaylists].
+internal const val LOCAL_TAB_PLAYLISTS = 3
+internal const val LOCAL_TAB_FOLDERS = 4
+
+/**
+ * Local Music folder view with three tabs: Songs (default), Artists, Albums.
+ *
+ * Also the Downloads folder — the two are the same thing from here, a flat list
+ * of tracks on this device, and they read as the same page because they are the
+ * same page. What differs is only where the list came from, what to say when it
+ * is empty, and whether anything knows how those tracks were *asked* for: see
+ * [collections], which is the Downloads folder's alone.
+ *
+ * Tapping an artist or album name slides in a filtered song list inline, so
+ * the tab bar stays visible and Back returns to the grid rather than leaving
+ * the screen.
+ */
+@Composable
+fun LocalMusicScreen(
+    songs: List<Song>,
+    onSongClick: (List<Song>, Int) -> Unit,
+    onSongLongPress: (Song) -> Unit,
+    onSongSwipe: (Song, Boolean) -> Unit,
+    onShuffle: (List<Song>) -> Unit,
+    contentPadding: PaddingValues,
+    /**
+     * Shown in place of the tab content when there are no songs at all — the
+     * reason there are none, which "0 songs" on its own doesn't give.
+     */
+    emptyMessage: String? = null,
+    /**
+     * One of the Artists / Albums groupings, held rather than tapped — the
+     * album/playlist menu, with the rows it covers already in hand. Nothing
+     * here has a browse id to fetch, so this is the only way these get one.
+     */
+    onCollectionLongPress: ((String, List<Song>) -> Unit)? = null,
+    /**
+     * One of the Artists / Albums groupings, tapped: opens it as a page of its
+     * own — title, subtitle, cover, its rows and whether it is an artist, an
+     * album or a playlist — the way any other album or artist opens. Null
+     * keeps the in-place list this screen drills down to instead.
+     */
+    onOpenCollection: ((String, String, String?, List<Song>, BrowseType) -> Unit)? = null,
+    /**
+     * The albums and playlists that were downloaded *as* albums and playlists.
+     *
+     * They lead the Albums tab, because they are the only entries on it that the
+     * user actually asked for by name — the rest are groupings this screen
+     * derived from whatever album tag each file happens to carry, which is a
+     * good guess and nothing more. A playlist cannot be derived that way at all:
+     * its tracks are off forty different releases and no tag on any of them says
+     * which playlist they were pulled from, so without this a downloaded
+     * playlist simply scattered.
+     *
+     * Empty for Local Music, where nothing was asked for through this app and
+     * the tags are all there is.
+     */
+    collections: List<DownloadedCollection> = emptyList(),
+    isDownloads: Boolean = false,
+    currentSong: Song? = null,
+    isPlaying: Boolean = false,
+    /** Deletes the Downloads rows selected through this screen's long-press mode. */
+    onDeleteDownloads: ((List<Song>) -> Unit)? = null,
+    /** Downloads only: deletes every saved song; null hides the header button. */
+    onDeleteAllDownloads: (() -> Unit)? = null,
+    /** Copies the selected Downloads rows to the WebDAV server; null hides the action. */
+    onUploadToWebDav: ((List<Song>) -> Unit)? = null,
+    /**
+     * Cached songs only: saves tracks to Downloads straight from the song
+     * cache. Set, it puts a download button on every row, Download all in the
+     * Songs header, and Download on the selection — and makes the rows
+     * selectable the way Downloads' are.
+     */
+    onDownload: ((List<Song>) -> Unit)? = null,
+    /** Cached songs only: takes the selection out of the song cache. */
+    onRemoveFromCache: ((List<Song>) -> Unit)? = null,
+    /** The tab showing: 0 songs, 1 artists, 2 albums. Held by the app, which opens a library on any of them. */
+    selectedTab: Int,
+    onSelectedTabChange: (Int) -> Unit,
+    /**
+     * Narrows whichever tab is showing — songs by title/artist/album, artists
+     * and albums by name. Held by the app; the folder's top bar now carries
+     * its tabs ([LibraryFolderTabPill]) rather than a field, so this is blank
+     * unless the app has a query of its own to apply.
+     */
+    searchQuery: String,
+    /**
+     * Where each tab is scrolled to. Held by the app while the page is open,
+     * so a page opened from one of its rows and closed again comes back to
+     * the same place in the list rather than the top of it.
+     */
+    scroll: LibraryFolderScroll = remember { LibraryFolderScroll() },
+    /**
+     * The device's own playlists, Liked first — set on the whole-device page,
+     * which is an offline player in its own right and so also gets a Folders
+     * tab. Null keeps the three tabs every other folder has.
+     */
+    devicePlaylists: List<OfflinePlaylist>? = null,
+    onOpenDevicePlaylist: (OfflinePlaylist) -> Unit = {},
+    onDevicePlaylistLongPress: ((OfflinePlaylist) -> Unit)? = null,
+    onCreateDevicePlaylist: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val sortOrder by if (isDownloads) {
+        AppSettings.downloadedMusicSort.collectAsStateWithLifecycle()
+    } else {
+        AppSettings.localMusicSort.collectAsStateWithLifecycle()
+    }
+    // Each tab keeps its own list/grid choice; a drill-down list follows Songs.
+    val tabViews by com.music.bitchord.data.settings.CustomizationSettings.libraryTabViews
+        .collectAsStateWithLifecycle()
+    val viewType = tabViews.getOrElse(selectedTab) { LibraryViewType.LIST }
+    val sortedSongs = remember(songs, sortOrder) { songs.sortedForLibrary(sortOrder) }
+    // The Artists and Albums tabs group the whole library by its credits and
+    // its tags. For a large library that is some tens of milliseconds, and it
+    // was done on the frame a tap on either tab landed on, which stopped for
+    // it. Worked out here off the app's thread as soon as the songs are in, so
+    // the tap finds its list made. A tap that comes first works it out on the
+    // spot, as it always did.
+    val groupsAhead = remember { LibraryGroupsAhead() }
+    val albumArtAhead by AlbumArtChoices.choices.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(sortedSongs, collections, albumArtAhead) {
+        val songsNow = sortedSongs
+        val collectionsNow = collections
+        val artNow = albumArtAhead
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            groupsAhead.artists = LibraryGroupsAhead.Artists(songsNow, groupedArtists(songsNow))
+            groupsAhead.albums = LibraryGroupsAhead.Albums(
+                songsNow,
+                collectionsNow,
+                artNow,
+                albumEntries(songsNow, collectionsNow, artNow),
+            )
+        }
+    }
+    var selectedDownloadIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // Kept separately from the tracks selected for deletion: different albums
+    // can share tracks, so inferring an album's selection from those track ids
+    // made one held playlist appear to select unrelated albums.
+    var selectedAlbumKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // Holding a track selects it, on every folder. Downloads and Cached songs
+    // also let an album be held into the selection; elsewhere that hold still
+    // opens the album's menu, until something is already selected.
+    val selectable = isDownloads || onDownload != null || onRemoveFromCache != null
+    val selectingDownloads = selectedDownloadIds.isNotEmpty()
+
+    fun toggleDownloadSelection(song: Song) {
+        selectedDownloadIds = selectedDownloadIds.let { selected ->
+            if (song.videoId in selected) selected - song.videoId else selected + song.videoId
+        }
+    }
+
+    fun toggleAlbumSelection(entry: AlbumEntry) {
+        val albumIds = entry.songs.mapTo(linkedSetOf()) { it.videoId }
+        if (entry.key in selectedAlbumKeys) {
+            selectedAlbumKeys = selectedAlbumKeys - entry.key
+            selectedDownloadIds = selectedDownloadIds - albumIds
+        } else {
+            selectedAlbumKeys = selectedAlbumKeys + entry.key
+            selectedDownloadIds = selectedDownloadIds + albumIds
+        }
+    }
+
+    // When non-null, we are showing a drill-down list for that artist or album.
+    var drillDownLabel by remember { mutableStateOf<String?>(null) }
+    var drillDownSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
+    // The release's own cover, for the drill-down header. Only a downloaded
+    // album or playlist has one worth showing — a tag-derived grouping's
+    // "artwork" is just whichever of its rows happened to be first.
+    var drillDownArt by remember { mutableStateOf<String?>(null) }
+
+    val inDrillDown = drillDownLabel != null
+
+    val leaveDrillDown = {
+        drillDownLabel = null
+        drillDownSongs = emptyList()
+        drillDownArt = null
+    }
+
+    BackHandler(enabled = selectingDownloads) {
+        selectedDownloadIds = emptySet()
+        selectedAlbumKeys = emptySet()
+    }
+    BackHandler(enabled = inDrillDown && !selectingDownloads) { leaveDrillDown() }
+
+    // Nothing is pinned above the list any more — the tabs are up in the top
+    // bar (see [LibraryFolderTabPill]) — so the rows start clear of the bar
+    // and scroll all the way up under it. A selection's actions are behind
+    // the top bar's ⋯, so nothing needs room above the list either.
+    val bodyContentPadding = PaddingValues(
+        top = contentPadding.calculateTopPadding(),
+        bottom = contentPadding.calculateBottomPadding(),
+    )
+    val deviceTabs = devicePlaylists != null
+    val shownTab = if (deviceTabs) selectedTab.coerceIn(0, LOCAL_TAB_FOLDERS) else selectedTab.coerceIn(0, LOCAL_TAB_ALBUMS)
+    // Picking a tab from the bar leaves an artist or album drilled into.
+    androidx.compose.runtime.LaunchedEffect(shownTab) { if (drillDownLabel != null) leaveDrillDown() }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        // ── Content ──────────────────────────────────────────────────────────
+        AnimatedContent(
+            targetState = if (inDrillDown) "drill:$drillDownLabel" else "tab:$shownTab",
+            transitionSpec = {
+                val fromTab = initialState.removePrefix("tab:").toIntOrNull()
+                    .takeIf { initialState.startsWith("tab:") }
+                val toTab = targetState.removePrefix("tab:").toIntOrNull()
+                    .takeIf { targetState.startsWith("tab:") }
+                when {
+                    targetState.startsWith("drill:") ->
+                        (slideInHorizontally { it } + fadeIn()) togetherWith
+                            (slideOutHorizontally { -it / 3 } + fadeOut())
+                    // Songs, Artists, Albums sit side by side in that order,
+                    // so a tab further along slides in from the right and an
+                    // earlier one from the left, like columns being panned.
+                    fromTab != null && toTab != null && fromTab != toTab -> {
+                        val forward = toTab > fromTab
+                        slideInHorizontally { if (forward) it else -it } togetherWith
+                            slideOutHorizontally { if (forward) -it else it }
+                    }
+                    else ->
+                        (slideInHorizontally { -it / 3 } + fadeIn()) togetherWith
+                            (slideOutHorizontally { it } + fadeOut())
+                }
+            },
+            label = "local_music_content",
+            modifier = Modifier.fillMaxSize(),
+        ) { key ->
+            when {
+                // The device's playlists stand apart from the files listed:
+                // Liked is there, and New playlist, with nothing on the device.
+                key == "tab:$LOCAL_TAB_PLAYLISTS" && devicePlaylists != null -> {
+                    val entries = remember(devicePlaylists, searchQuery) {
+                        devicePlaylists
+                            .filter { searchQuery.isBlank() || it.title.contains(searchQuery, ignoreCase = true) }
+                            .map { playlist ->
+                                AlbumEntry(
+                                    title = playlist.title,
+                                    artist = "",
+                                    // Liked keeps the playlist glyph rather than
+                                    // borrowing the sleeve of whatever was liked last.
+                                    thumbnailUrl = playlist.songs.firstNotNullOfOrNull { it.thumbnailUrl }
+                                        .takeUnless { playlist.isLiked },
+                                    playlist = true,
+                                    songs = playlist.songs,
+                                    asked = true,
+                                    key = playlist.browseId,
+                                )
+                            }
+                    }
+                    val byKey = remember(devicePlaylists) { devicePlaylists.associateBy { it.browseId } }
+                    CollectionListTab(
+                        listState = scroll.list(LOCAL_TAB_PLAYLISTS),
+                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                        title = stringResource(R.string.playlists),
+                        entries = entries,
+                        emptyMessage = null,
+                        onNew = onCreateDevicePlaylist,
+                        onClick = { entry -> byKey[entry.key]?.let(onOpenDevicePlaylist) },
+                        onLongPress = onDevicePlaylistLongPress?.let { hold ->
+                            { entry -> byKey[entry.key]?.let(hold) }
+                        },
+                        launchKey = { entry -> entry.key.takeIf { it in byKey } },
+                        contentPadding = bodyContentPadding,
+                    )
+                }
+
+                // Nothing to tab through. The tab row stays put rather than
+                // being swapped out with the list, so the page still reads as
+                // itself while it says why it's empty.
+                sortedSongs.isEmpty() && emptyMessage != null -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bodyContentPadding),
+                    ) {
+                        MessageState(message = emptyMessage)
+                    }
+                }
+
+                key.startsWith("drill:") -> {
+                    // Drill-down song list for artist / album
+                    DrillDownSongList(
+                        label = drillDownLabel ?: "",
+                        artworkUrl = drillDownArt,
+                        songs = drillDownSongs,
+                        viewType = tabViews.getOrElse(LOCAL_TAB_SONGS) { LibraryViewType.LIST },
+                        selectedIds = selectedDownloadIds,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                        onSongClick = { tracks, index ->
+                            val song = tracks[index]
+                            if (selectingDownloads) toggleDownloadSelection(song) else onSongClick(tracks, index)
+                        },
+                        onSongLongPress = { song -> toggleDownloadSelection(song) },
+                        // The hold selects, so the ⋮ carries the actions sheet.
+                        onSongMore = onSongLongPress,
+                        selectionMode = selectingDownloads,
+                        onSongSwipe = onSongSwipe,
+                        onShuffle = onShuffle,
+                        onMore = onCollectionLongPress?.let { more ->
+                            { more(drillDownLabel ?: "", drillDownSongs) }
+                        },
+                        onBack = leaveDrillDown,
+                        contentPadding = bodyContentPadding,
+                    )
+                }
+
+                key == "tab:$LOCAL_TAB_SONGS" -> {
+                    val filteredSongs = remember(sortedSongs, searchQuery) {
+                        if (searchQuery.isBlank()) sortedSongs
+                        else sortedSongs.filter { it.matchesSearch(searchQuery) }
+                    }
+                    SongsTab(
+                        listState = scroll.list(LOCAL_TAB_SONGS),
+                        gridState = scroll.grid(LOCAL_TAB_SONGS),
+                        songs = filteredSongs,
+                        viewType = viewType,
+                        selectedIds = selectedDownloadIds,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                        onSongClick = { tracks, index ->
+                            val song = tracks[index]
+                            if (selectingDownloads) toggleDownloadSelection(song) else onSongClick(tracks, index)
+                        },
+                        onSongLongPress = { song -> toggleDownloadSelection(song) },
+                        // The hold selects, so the ⋮ carries the actions sheet.
+                        onSongMore = onSongLongPress,
+                        selectionMode = selectingDownloads,
+                        onSongSwipe = onSongSwipe,
+                        onDownload = onDownload,
+                        onDeleteAll = onDeleteAllDownloads,
+                        contentPadding = bodyContentPadding,
+                    )
+                }
+
+                key == "tab:$LOCAL_TAB_ARTISTS" -> {
+                    val artists = remember(sortedSongs, searchQuery) {
+                        val all = groupsAhead.artists?.takeIf { it.songs === sortedSongs }?.groups
+                            ?: groupedArtists(sortedSongs)
+                        all.filter { searchQuery.isBlank() || it.key.contains(searchQuery, ignoreCase = true) }
+                    }
+                    ArtistsTab(
+                        listState = scroll.list(LOCAL_TAB_ARTISTS),
+                        gridState = scroll.grid(LOCAL_TAB_ARTISTS),
+                        artists = artists,
+                        viewType = viewType,
+                        onArtistClick = { artist, artistSongs ->
+                            if (onOpenCollection != null) {
+                                onOpenCollection(artist, "", null, artistSongs, BrowseType.ARTIST)
+                            } else {
+                                drillDownLabel = artist
+                                drillDownSongs = artistSongs
+                                drillDownArt = null
+                            }
+                        },
+                        onArtistLongPress = onCollectionLongPress,
+                        launchKey = { artist ->
+                            if (onOpenCollection != null) libraryGroupId(BrowseType.ARTIST, artist) else null
+                        },
+                        contentPadding = bodyContentPadding,
+                    )
+                }
+
+                key == "tab:$LOCAL_TAB_FOLDERS" -> {
+                    val folders = remember(sortedSongs, searchQuery) {
+                        folderEntries(sortedSongs).filter {
+                            searchQuery.isBlank() ||
+                                it.title.contains(searchQuery, ignoreCase = true) ||
+                                it.artist.contains(searchQuery, ignoreCase = true)
+                        }
+                    }
+                    CollectionListTab(
+                        listState = scroll.list(LOCAL_TAB_FOLDERS),
+                        icon = Icons.Rounded.Folder,
+                        title = stringResource(R.string.folders),
+                        entries = folders,
+                        emptyMessage = stringResource(R.string.no_local_folders),
+                        onNew = null,
+                        onClick = { entry ->
+                            // A directory is a list somebody put together by
+                            // hand, which is what a playlist is too.
+                            if (onOpenCollection != null) {
+                                onOpenCollection(entry.title, entry.artist, entry.thumbnailUrl, entry.songs, BrowseType.PLAYLIST)
+                            } else {
+                                drillDownLabel = entry.title
+                                drillDownSongs = entry.songs
+                                drillDownArt = null
+                            }
+                        },
+                        onLongPress = onCollectionLongPress?.let { hold ->
+                            { entry -> hold(entry.title, entry.songs) }
+                        },
+                        launchKey = { entry ->
+                            if (onOpenCollection != null) {
+                                libraryGroupId(BrowseType.PLAYLIST, entry.title, entry.artist)
+                            } else {
+                                null
+                            }
+                        },
+                        contentPadding = bodyContentPadding,
+                    )
+                }
+
+                else -> {
+                    // LOCAL_TAB_ALBUMS
+                    val albumArt by AlbumArtChoices.choices.collectAsStateWithLifecycle()
+                    val albums = remember(sortedSongs, collections, searchQuery, albumArt) {
+                        val all = groupsAhead.albums
+                            ?.takeIf { it.songs === sortedSongs && it.collections === collections && it.art === albumArt }
+                            ?.entries
+                            ?: albumEntries(sortedSongs, collections, albumArt)
+                        all.filter {
+                            searchQuery.isBlank() ||
+                                it.title.contains(searchQuery, ignoreCase = true) ||
+                                it.artist.contains(searchQuery, ignoreCase = true)
+                        }
+                    }
+                    AlbumsTab(
+                        listState = scroll.list(LOCAL_TAB_ALBUMS),
+                        gridState = scroll.grid(LOCAL_TAB_ALBUMS),
+                        albums = albums,
+                        viewType = viewType,
+                        selectedKeys = selectedAlbumKeys,
+                        onAlbumClick = { entry ->
+                            if (selectingDownloads) {
+                                toggleAlbumSelection(entry)
+                            } else if (onOpenCollection != null) {
+                                onOpenCollection(
+                                    entry.title,
+                                    entry.artist,
+                                    entry.thumbnailUrl,
+                                    entry.songs,
+                                    if (entry.playlist) BrowseType.PLAYLIST else BrowseType.ALBUM,
+                                )
+                            } else {
+                                drillDownLabel = entry.title
+                                drillDownSongs = entry.songs
+                                drillDownArt = entry.thumbnailUrl
+                            }
+                        },
+                        onAlbumLongPress = { entry ->
+                            if (selectable || selectingDownloads) {
+                                selectedDownloadIds = selectedDownloadIds + entry.songs.map { it.videoId }
+                                selectedAlbumKeys = selectedAlbumKeys + entry.key
+                            } else onCollectionLongPress?.invoke(entry.title, entry.songs)
+                        },
+                        // Not while picking downloads, when a tap ticks the album.
+                        launchKey = { entry ->
+                            if (onOpenCollection != null && !selectingDownloads) {
+                                libraryGroupId(
+                                    if (entry.playlist) BrowseType.PLAYLIST else BrowseType.ALBUM,
+                                    entry.title,
+                                    entry.artist,
+                                )
+                            } else {
+                                null
+                            }
+                        },
+                        contentPadding = bodyContentPadding,
+                    )
+                }
+            }
+        }
+
+        // ── Selection ────────────────────────────────────────────────────────
+        // While rows are ticked the top bar's ⋯ stands in for the account
+        // photo and opens the bulk actions — the shared ones, plus this
+        // folder's own below.
+        val removeLabel = stringResource(
+            if (onRemoveFromCache != null) R.string.cached_song_remove else R.string.delete,
+        )
+        val uploadLabel = stringResource(R.string.upload_to_webdav)
+        val downloadLabel = stringResource(R.string.download)
+        val pageActions = remember(onRemoveFromCache, onDeleteDownloads, onUploadToWebDav, onDownload, isDownloads) {
+            listOfNotNull(
+                onDownload?.let { SelectionAction(Icons.Rounded.Download, downloadLabel, run = it) },
+                onUploadToWebDav?.let { SelectionAction(Icons.Rounded.FileUpload, uploadLabel, run = it) },
+                // The cache's selection comes out of the cache; nothing in it
+                // is a file in Downloads to delete.
+                (onRemoveFromCache ?: onDeleteDownloads)?.let {
+                    SelectionAction(Icons.Rounded.Delete, removeLabel, destructive = true, run = it)
+                },
+            )
+        }
+        val selectedSongs = remember(sortedSongs, selectedDownloadIds) {
+            sortedSongs.filter { it.videoId in selectedDownloadIds }.distinctBy { it.videoId }
+        }
+        PublishListSelection(
+            selected = selectedSongs,
+            onClear = {
+                selectedDownloadIds = emptySet()
+                selectedAlbumKeys = emptySet()
+            },
+            onSelectAll = { selectedDownloadIds = sortedSongs.mapTo(linkedSetOf()) { it.videoId } },
+            extras = pageActions,
+            // Downloads are already downloads; the cache has its own Download.
+            offersDownload = !isDownloads && onDownload == null,
+        )
+    }
+}
+
+/**
+ * Where each of a library page's Songs, Artists and Albums tabs is scrolled
+ * to, as a list and as a grid. One per open page: two lists sharing one lazy
+ * state cannot both lay out against it.
+ */
+@Stable
+class LibraryFolderScroll {
+    private val lists = List(5) { LazyListState() }
+    private val grids = List(5) { LazyGridState() }
+
+    fun list(tab: Int): LazyListState = lists[tab.coerceIn(0, lists.lastIndex)]
+
+    fun grid(tab: Int): LazyGridState = grids[tab.coerceIn(0, grids.lastIndex)]
+}
+
+// ── Playlists and Folders tabs ────────────────────────────────────────────────
+
+/**
+ * The Folders tab's rows: every directory holding any of [songs], named the
+ * way a file manager would name it, with where it sits under it. A track with
+ * no path — one off a file server — has no directory to be in, and is the
+ * Songs tab's alone. Two directories of the same name in different places stay
+ * two rows; the subtitle is what tells them apart.
+ */
+private fun folderEntries(songs: List<Song>): List<AlbumEntry> =
+    songs.groupBy { it.directory() }
+        .mapNotNull { (path, group) ->
+            if (path == null) return@mapNotNull null
+            AlbumEntry(
+                title = path.substringAfterLast('/').ifBlank { path },
+                artist = path.substringBeforeLast('/', "").readablePath(),
+                thumbnailUrl = group.firstNotNullOfOrNull { it.thumbnailUrl },
+                playlist = false,
+                songs = group.sortedBy { it.title.lowercase(Locale.ROOT) },
+                asked = false,
+                key = path,
+            )
+        }
+        .sortedWith(compareBy<AlbumEntry> { it.title.lowercase(Locale.ROOT) }.thenBy { it.artist })
+
+/** The directory a device file sits in, or null when its path isn't known. */
+private fun Song.directory(): String? =
+    localPath?.replace('\\', '/')?.substringBeforeLast('/', "")?.takeIf { it.isNotEmpty() }
+
+/**
+ * `/storage/emulated/0/Music/Rock` as `Music/Rock`: the volume is the same for
+ * nearly everything on a phone and reads as noise. A memory card keeps its
+ * name, since that is exactly what tells its folders apart.
+ */
+private fun String.readablePath(): String = when {
+    startsWith("/storage/emulated/0") -> removePrefix("/storage/emulated/0").trimStart('/')
+    startsWith("/storage/") -> removePrefix("/storage/")
+    else -> trimStart('/')
+}
+
+/** A plain list of collections — the device's playlists, or its folders — in the Albums tab's rows. */
+@Composable
+private fun CollectionListTab(
+    icon: ImageVector,
+    title: String,
+    entries: List<AlbumEntry>,
+    emptyMessage: String?,
+    onNew: (() -> Unit)?,
+    onClick: (AlbumEntry) -> Unit,
+    onLongPress: ((AlbumEntry) -> Unit)?,
+    contentPadding: PaddingValues,
+    listState: LazyListState = rememberLazyListState(),
+    /** The page a tap on an entry opens, by key, for it to grow out of the entry's cover. */
+    launchKey: (AlbumEntry) -> String? = { null },
+) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+    ) {
+        item { SectionHeader(icon = icon, title = title) }
+        if (onNew != null) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .longPressMenuClickable(onClick = onNew, onLongClick = null)
+                        .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        text = stringResource(R.string.new_playlist),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+            }
+        }
+        if (entries.isEmpty() && emptyMessage != null) {
+            item { MessageState(message = emptyMessage) }
+        }
+        items(entries, key = { it.key }) { entry ->
+            AlbumRow(
+                entry = entry,
+                onClick = { onClick(entry) },
+                onLongPress = onLongPress?.let { { it(entry) } },
+                launchKey = launchKey(entry),
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+        }
+    }
+}
+
+// ── Songs tab ─────────────────────────────────────────────────────────────────
+
+@Composable
+private fun SongsTab(
+    songs: List<Song>,
+    viewType: LibraryViewType,
+    selectedIds: Set<String> = emptySet(),
+    currentSong: Song? = null,
+    isPlaying: Boolean = false,
+    onSongClick: (List<Song>, Int) -> Unit,
+    onSongLongPress: (Song) -> Unit,
+    /** The row's ⋮, where holding it does something else — see [SongRow]. */
+    onSongMore: ((Song) -> Unit)? = null,
+    /** Rows are being ticked: each shows its tick box, see [SongRow]. */
+    selectionMode: Boolean = false,
+    onSongSwipe: (Song, Boolean) -> Unit,
+    contentPadding: PaddingValues,
+    listState: LazyListState = rememberLazyListState(),
+    gridState: LazyGridState = rememberLazyGridState(),
+    /** Cached songs only: a download button per row and Download all in the header. */
+    onDownload: ((List<Song>) -> Unit)? = null,
+    /** Downloads only: Delete all in the header. */
+    onDeleteAll: (() -> Unit)? = null,
+) {
+    val downloadAll = onDownload?.let { download -> { download(songs) } }
+    if (viewType == LibraryViewType.GRID) {
+        Box(Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 140.dp),
+                state = gridState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = PAGE_GUTTER,
+                    end = PAGE_GUTTER,
+                    top = contentPadding.calculateTopPadding() + 6.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 8.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    SectionHeader(
+                        icon = Icons.Rounded.LibraryMusic,
+                        title = pluralStringResource(R.plurals.song_count_plural, songs.size, songs.size),
+                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 10.dp),
+                        onDownloadAll = downloadAll,
+                        onDeleteAll = onDeleteAll,
+                    )
+                }
+                itemsIndexed(songs, key = { index, song -> "${song.videoId}_$index" }) { index, song ->
+                    SongGridCard(
+                        song = song,
+                        selected = song.videoId in selectedIds,
+                        isCurrent = song.isSameTrackAs(currentSong),
+                        isPlaying = song.isSameTrackAs(currentSong) && isPlaying,
+                        searchPlayingStyle = true,
+                        onClick = { onSongClick(songs, index) },
+                        onLongPress = { onSongLongPress(song) },
+                    )
+                }
+            }
+            // Jump to a letter; only shown while the list is in alphabetical order.
+            AlphabetIndexer(
+                keys = remember(songs) { songs.map { it.title } },
+                onJump = { index -> gridState.scrollToItem(index + 1) },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(top = contentPadding.calculateTopPadding() + 48.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+            )
+        }
+    } else {
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+            ) {
+                item {
+                    SectionHeader(
+                        icon = Icons.Rounded.LibraryMusic,
+                        title = pluralStringResource(R.plurals.song_count_plural, songs.size, songs.size),
+                        onDownloadAll = downloadAll,
+                        onDeleteAll = onDeleteAll,
+                    )
+                }
+                itemsIndexed(songs, key = { index, song -> "${song.videoId}_$index" }) { index, song ->
+                    SongRow(
+                        trailing = onDownload?.let { download ->
+                            { RowDownloadButton(song) { download(listOf(song)) } }
+                        },
+                        // Transparent so the page's own background shows through;
+                        // the playing row gets a soft glow instead.
+                        rowBackground = Color.Transparent,
+                        modifier = Modifier.playingGlow(song.isSameTrackAs(currentSong)),
+                        song = song,
+                        selected = song.videoId in selectedIds,
+                        selectionMode = selectionMode,
+                        isCurrent = song.isSameTrackAs(currentSong),
+                        isPlaying = song.isSameTrackAs(currentSong) && isPlaying,
+                        searchPlayingStyle = true,
+                        activeTint = PlayingAccent,
+                        onClick = { onSongClick(songs, index) },
+                        onLongPress = { onSongLongPress(song) },
+                        onMore = onSongMore?.let { more -> { more(song) } },
+                        showMore = onSongMore != null,
+                        // Off for the A–Z index's room along the edge.
+                        showDuration = false,
+                        onSwipeToQueue = { onSongSwipe(song, it) },
+                    )
+                    if (index < songs.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        )
+                    }
+                }
+            }
+            // Jump to a letter; only shown while the list is in alphabetical order.
+            AlphabetIndexer(
+                keys = remember(songs) { songs.map { it.title } },
+                onJump = { index -> listState.scrollToItem(index + 1) },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(top = contentPadding.calculateTopPadding() + 48.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongGridCard(
+    song: Song,
+    selected: Boolean = false,
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
+    searchPlayingStyle: Boolean = false,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .padding(4.dp),
+    ) {
+        val shape = RoundedCornerShape(12.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(shape)
+                .thumbnailBorder(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.MusicNote,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(36.dp),
+            )
+            if (song.thumbnailUrl != null) {
+                AsyncImage(
+                    model = song.thumbnailUrl.artworkAt(CARD_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (isCurrent && searchPlayingStyle && isPlaying) {
+                SearchPlayingBars(Modifier.align(Alignment.Center))
+            } else if (isCurrent) {
+                Icon(
+                    Icons.Rounded.GraphicEq,
+                    contentDescription = stringResource(R.string.now_playing),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        ExplicitSongTitle(
+            song = song,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (isCurrent && searchPlayingStyle) PlayingAccent else MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = song.artist.ifBlank { stringResource(R.string.unknown_artist) },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+// ── Artists tab ───────────────────────────────────────────────────────────────
+
+@Composable
+private fun ArtistsTab(
+    artists: List<Map.Entry<String, List<Song>>>,
+    viewType: LibraryViewType,
+    onArtistClick: (String, List<Song>) -> Unit,
+    onArtistLongPress: ((String, List<Song>) -> Unit)?,
+    contentPadding: PaddingValues,
+    listState: LazyListState = rememberLazyListState(),
+    gridState: LazyGridState = rememberLazyGridState(),
+    /** The page a tap on an artist opens, by key, for it to grow out of the artist's picture. */
+    launchKey: (String) -> String? = { null },
+) {
+    if (viewType == LibraryViewType.GRID) {
+        Box(Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 130.dp),
+                state = gridState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = PAGE_GUTTER,
+                    end = PAGE_GUTTER,
+                    top = contentPadding.calculateTopPadding() + 6.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 8.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    SectionHeader(
+                        icon = Icons.Rounded.Person,
+                        title = pluralStringResource(R.plurals.artist_count, artists.size, artists.size),
+                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 10.dp),
+                    )
+                }
+                items(artists, key = { it.key }) { (artist, artistSongs) ->
+                    ArtistGridCard(
+                        name = artist,
+                        songCount = artistSongs.size,
+                        thumbnailUrl = artistSongs.firstNotNullOfOrNull { it.thumbnailUrl },
+                        onClick = { onArtistClick(artist, artistSongs) },
+                        onLongPress = onArtistLongPress?.let { { it(artist, artistSongs) } },
+                        launchKey = launchKey(artist),
+                    )
+                }
+            }
+            // Jump to a letter; only shown while the list is in alphabetical order.
+            AlphabetIndexer(
+                keys = remember(artists) { artists.map { it.key } },
+                onJump = { index -> gridState.scrollToItem(index + 1) },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(top = contentPadding.calculateTopPadding() + 48.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+            )
+        }
+    } else {
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+            ) {
+                item {
+                    SectionHeader(
+                        icon = Icons.Rounded.Person,
+                        title = pluralStringResource(R.plurals.artist_count, artists.size, artists.size),
+                    )
+                }
+                items(artists, key = { it.key }) { (artist, artistSongs) ->
+                    ArtistRow(
+                        name = artist,
+                        songCount = artistSongs.size,
+                        thumbnailUrl = artistSongs.firstNotNullOfOrNull { it.thumbnailUrl },
+                        onClick = { onArtistClick(artist, artistSongs) },
+                        onLongPress = onArtistLongPress?.let { { it(artist, artistSongs) } },
+                        launchKey = launchKey(artist),
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+                }
+            }
+            // Jump to a letter; only shown while the list is in alphabetical order.
+            AlphabetIndexer(
+                keys = remember(artists) { artists.map { it.key } },
+                onJump = { index -> listState.scrollToItem(index + 1) },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(top = contentPadding.calculateTopPadding() + 48.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ArtistRow(
+    name: String,
+    songCount: Int,
+    thumbnailUrl: String? = null,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+    launchKey: String? = null,
+) {
+    val launch = rememberCardLaunch(launchKey, thumbnailUrl, ROUND_CARD_CORNER)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .longPressMenuClickable(onClick = launching(launch, onClick), onLongClick = onLongPress)
+            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Avatar circle
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .launchArt(launch)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(26.dp),
+            )
+            if (thumbnailUrl != null) {
+                AsyncImage(
+                    model = thumbnailUrl.artworkAt(ROW_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onState = { launch?.shows(it) },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .thumbnailBorder(CircleShape),
+                )
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = pluralStringResource(R.plurals.song_count_plural, songCount, songCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ArtistGridCard(
+    name: String,
+    songCount: Int,
+    thumbnailUrl: String?,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    launchKey: String? = null,
+) {
+    val launch = rememberCardLaunch(launchKey, thumbnailUrl, ROUND_CARD_CORNER)
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .longPressMenuClickable(onClick = launching(launch, onClick), onLongClick = onLongPress)
+            .padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.88f)
+                .aspectRatio(1f)
+                .launchArt(launch)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(44.dp),
+            )
+            if (thumbnailUrl != null) {
+                AsyncImage(
+                    model = thumbnailUrl.artworkAt(CARD_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onState = { launch?.shows(it) },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .thumbnailBorder(CircleShape),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Text(
+            text = pluralStringResource(R.plurals.song_count_plural, songCount, songCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}
+
+// ── Albums tab ────────────────────────────────────────────────────────────────
+
+/**
+ * One row of the Albums tab, whichever of the two things it came from.
+ *
+ * The tab used to be a `Map.Entry<String, List<Song>>` straight off a `groupBy`,
+ * which was exactly as much as a tag grouping can say. A downloaded release
+ * knows three more things — its own cover, whether it is a playlist rather than
+ * an album, and the order its tracks go in — and none of those has anywhere to
+ * live in a map entry.
+ */
+private class AlbumEntry(
+    val title: String,
+    val artist: String,
+    val thumbnailUrl: String?,
+    /** Billed as a playlist rather than by artist; see [AlbumRow]. */
+    val playlist: Boolean,
+    /** Kept in the order it was downloaded in, which is the release's own. */
+    val songs: List<Song>,
+    /** Whether this is a release the user asked for, or a grouping inferred. */
+    val asked: Boolean,
+    /**
+     * What the list keys this row by — the release's own id where it has one.
+     *
+     * Not the title: an album and a playlist can be called the same thing (a
+     * self-titled record and its "This is …" mix, say), and two rows sharing a
+     * key is a crash out of `LazyColumn` rather than a cosmetic clash.
+     */
+    val key: String,
+)
+
+/**
+ * The Artists tab's rows, in the A-Z index's order: each artist with their
+ * songs. A collaboration is each of its artists' (see [LibraryArtists]).
+ */
+private fun groupedArtists(songs: List<Song>): List<Map.Entry<String, List<Song>>> =
+    LibraryArtists.group(songs)
+        .associateTo(LinkedHashMap()) { it }
+        .entries
+        .sortedByIndexKey { it.key }
+
+/**
+ * The Artists and Albums tabs' rows, worked out before either tab is opened.
+ * Each is kept with what it was made from, and is used only for exactly that.
+ */
+private class LibraryGroupsAhead {
+    class Artists(val songs: List<Song>, val groups: List<Map.Entry<String, List<Song>>>)
+
+    class Albums(
+        val songs: List<Song>,
+        val collections: List<DownloadedCollection>,
+        val art: Map<String, String>,
+        val entries: List<AlbumEntry>,
+    )
+
+    @Volatile
+    var artists: Artists? = null
+
+    @Volatile
+    var albums: Albums? = null
+}
+
+/**
+ * The Albums tab's rows: the releases downloaded whole, then whatever else the
+ * files' own album tags group up.
+ *
+ * The two are merged rather than shown as separate sections because they are the
+ * same kind of thing to whoever is looking for one — a folder of songs with a
+ * name they remember. What matters is only that the *named* ones win a collision:
+ * an album downloaded whole also stamps its name onto each of its tracks (see
+ * `withAlbum` in MainActivity), so without this every one of them would appear
+ * twice, once with its cover and once without.
+ *
+ * Releases lead within their own alphabetical run rather than being sorted
+ * together, because a tag grouping is a guess and a recorded release is not.
+ */
+private fun albumEntries(
+    songs: List<Song>,
+    collections: List<DownloadedCollection>,
+    albumArt: Map<String, String> = emptyMap(),
+): List<AlbumEntry> {
+    val known = LibraryArtists.knownArtists(songs.map { it.artist })
+    val asked = collections.map { collection ->
+        AlbumEntry(
+            title = collection.title,
+            artist = collection.subtitle.ifBlank {
+                collection.songs.firstOrNull()?.artist.orEmpty()
+            },
+            thumbnailUrl = collection.thumbnailUrl,
+            playlist = collection.playlist,
+            songs = collection.songs,
+            asked = true,
+            key = "asked:${collection.id}",
+        )
+    }
+    val claimed = asked.mapTo(HashSet()) { it.title.lowercase(Locale.ROOT) }
+    val derived = songs
+        .groupBy { it.albumName }
+        .mapNotNull { (name, group) ->
+            // Null is every track that never said what release it was off, and
+            // there is no row to draw for "no album" — those are the Songs tab's
+            // and nothing else's.
+            if (name == null || name.lowercase(Locale.ROOT) in claimed) return@mapNotNull null
+            AlbumEntry(
+                title = name,
+                artist = LibraryArtists.albumArtist(group, known),
+                thumbnailUrl = AlbumArtChoices.chosen(null, name, albumArt)
+                    ?: group.firstNotNullOfOrNull { it.thumbnailUrl },
+                playlist = false,
+                songs = group.sortedForAlbum(),
+                asked = false,
+                key = "tagged:$name",
+            )
+        }
+    // One alphabetical run, saved and tagged together, so the A–Z index can
+    // file every album under its letter.
+    return (asked + derived).sortedByIndexKey { it.title }
+}
+
+@Composable
+private fun AlbumsTab(
+    albums: List<AlbumEntry>,
+    viewType: LibraryViewType,
+    selectedKeys: Set<String> = emptySet(),
+    onAlbumClick: (AlbumEntry) -> Unit,
+    onAlbumLongPress: ((AlbumEntry) -> Unit)?,
+    contentPadding: PaddingValues,
+    listState: LazyListState = rememberLazyListState(),
+    gridState: LazyGridState = rememberLazyGridState(),
+    /** The page a tap on an album opens, by key, for it to grow out of the album's cover. */
+    launchKey: (AlbumEntry) -> String? = { null },
+) {
+    if (viewType == LibraryViewType.GRID) {
+        Box(Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 140.dp),
+                state = gridState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = PAGE_GUTTER,
+                    end = PAGE_GUTTER,
+                    top = contentPadding.calculateTopPadding() + 6.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 8.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    SectionHeader(
+                        icon = Icons.Rounded.Album,
+                        title = pluralStringResource(R.plurals.album_count, albums.size, albums.size),
+                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 10.dp),
+                    )
+                }
+                if (albums.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        MessageState(
+                            message = stringResource(R.string.no_local_albums),
+                        )
+                    }
+                }
+                items(albums, key = { it.key }) { entry ->
+                    AlbumGridCard(
+                        entry = entry,
+                        selected = entry.key in selectedKeys,
+                        onClick = { onAlbumClick(entry) },
+                        onLongPress = onAlbumLongPress?.let { { it(entry) } },
+                        launchKey = launchKey(entry),
+                    )
+                }
+            }
+            // Jump to a letter; only shown while the list is in alphabetical order.
+            AlphabetIndexer(
+                keys = remember(albums) { albums.map { it.title } },
+                onJump = { index -> gridState.scrollToItem(index + 1) },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(top = contentPadding.calculateTopPadding() + 48.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+            )
+        }
+    } else {
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+            ) {
+                item {
+                    SectionHeader(
+                        icon = Icons.Rounded.Album,
+                        title = pluralStringResource(R.plurals.album_count, albums.size, albums.size),
+                    )
+                }
+                if (albums.isEmpty()) {
+                    item {
+                        MessageState(
+                            message = stringResource(R.string.no_local_albums),
+                        )
+                    }
+                }
+                items(albums, key = { it.key }) { entry ->
+                    AlbumRow(
+                        entry = entry,
+                        selected = entry.key in selectedKeys,
+                        onClick = { onAlbumClick(entry) },
+                        onLongPress = onAlbumLongPress?.let { { it(entry) } },
+                        launchKey = launchKey(entry),
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+                }
+            }
+            // Jump to a letter; only shown while the list is in alphabetical order.
+            AlphabetIndexer(
+                keys = remember(albums) { albums.map { it.title } },
+                onJump = { index -> listState.scrollToItem(index + 1) },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(top = contentPadding.calculateTopPadding() + 48.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AlbumGridCard(
+    entry: AlbumEntry,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    launchKey: String? = null,
+) {
+    // Albums grouped off tags have no cover of their own; the first
+    // track's embedded picture stands in until the real one exists.
+    val fetchedArt = rememberRemoteArtworkUrl(entry.songs.firstOrNull())
+    val cardArt = entry.thumbnailUrl ?: fetchedArt
+    val launch = rememberCardLaunch(launchKey, cardArt, 12.dp)
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+            .longPressMenuClickable(onClick = launching(launch, onClick), onLongClick = onLongPress)
+            .padding(4.dp),
+    ) {
+        val shape = RoundedCornerShape(12.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .launchArt(launch)
+                .clip(shape)
+                .thumbnailBorder(shape)
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (entry.playlist) Icons.AutoMirrored.Rounded.QueueMusic else Icons.Rounded.Album,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(36.dp),
+            )
+            if (cardArt != null) {
+                AsyncImage(
+                    model = cardArt.artworkAt(CARD_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onState = { launch?.shows(it) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = entry.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val songCount = pluralStringResource(
+            R.plurals.song_count_plural,
+            entry.songs.size,
+            entry.songs.size,
+        )
+        val playlistLabel = stringResource(R.string.playlist)
+        Text(
+            text = buildString {
+                if (entry.playlist) {
+                    append(playlistLabel)
+                    append(" · ")
+                } else if (entry.artist.isNotBlank() && entry.artist != entry.title) {
+                    append("${entry.artist} · ")
+                }
+                append(songCount)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AlbumRow(
+    entry: AlbumEntry,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+    launchKey: String? = null,
+) {
+    // Hoisted out of the artwork call below: a conditional hook would
+    // reshuffle composition groups when a refresh fills the cover in.
+    val fetchedArt = rememberRemoteArtworkUrl(entry.songs.firstOrNull())
+    val launch = rememberCardLaunch(launchKey, entry.thumbnailUrl ?: fetchedArt, 8.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(10.dp))
+            .longPressMenuClickable(onClick = launching(launch, onClick), onLongClick = onLongPress)
+            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CollectionArtwork(
+            url = entry.thumbnailUrl ?: fetchedArt,
+            playlist = entry.playlist,
+            size = 48.dp,
+            launch = launch,
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = entry.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val songCount = pluralStringResource(
+                R.plurals.song_count_plural,
+                entry.songs.size,
+                entry.songs.size,
+            )
+            val playlistLabel = stringResource(R.string.playlist)
+            Text(
+                text = buildString {
+                    // A playlist's tracks are off forty different releases, so
+                    // the first one's artist is not a credit for it — the kind
+                    // of thing it is says more, and is true.
+                    if (entry.playlist) {
+                        append(playlistLabel)
+                        append(" · ")
+                    } else if (entry.artist.isNotBlank() && entry.artist != entry.title) {
+                        append("${entry.artist} · ")
+                    }
+                    append(songCount)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        // Only the selection tick: the arrow that sat here is gone, leaving
+        // the edge to the A–Z index.
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = stringResource(R.string.selected),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/**
+ * A release's cover, with a glyph standing in when there isn't one.
+ *
+ * The placeholder is not a fallback so much as the common case for anything
+ * grouped off tags: those files' artwork is whatever the media scanner extracted,
+ * which for a `.m4a` this app wrote is frequently nothing at all. Drawn behind
+ * the image rather than instead of it, so a cover that loads late replaces the
+ * glyph without the row changing size under it.
+ */
+@Composable
+private fun CollectionArtwork(url: String?, playlist: Boolean, size: Dp, launch: CardLaunch? = null) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = Modifier
+            .size(size)
+            .launchArt(launch)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (playlist) Icons.AutoMirrored.Rounded.QueueMusic else Icons.Rounded.Album,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.size(size * 0.54f),
+        )
+        if (url != null) {
+            AsyncImage(
+                model = url.artworkAt(ROW_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onState = { launch?.shows(it) },
+                modifier = Modifier
+                    .size(size)
+                    .clip(shape)
+                    .thumbnailBorder(shape),
+            )
+        }
+    }
+}
+
+// ── Drill-down song list ───────────────────────────────────────────────────────
+
+@Composable
+private fun DrillDownHeader(
+    label: String,
+    artworkUrl: String?,
+    songs: List<Song>,
+    onBack: () -> Unit,
+    onMore: (() -> Unit)?,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 6.dp, end = PAGE_GUTTER, top = 6.dp, bottom = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(BitChordIcons.ChevronBack, stringResource(R.string.back), tint = MaterialTheme.colorScheme.onBackground)
+            }
+            Spacer(Modifier.weight(1f))
+            onMore?.let { more ->
+                // Hangs into the gutter the way the back arrow opposite it
+                // does (that one through the row's 6dp start), so the two
+                // glyphs sit the same distance from their edges.
+                Box(
+                    modifier = Modifier
+                        .hangIntoGutter(PAGE_GUTTER - 6.dp)
+                        .size(44.dp)
+                        .menuAnchor()
+                        .clip(CircleShape)
+                        .clickable(onClick = more),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Box(
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp).size(188.dp)
+                .clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (artworkUrl == null) Icons.Rounded.Person else Icons.Rounded.Album,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(64.dp),
+            )
+            artworkUrl?.let { artwork ->
+                AsyncImage(
+                    model = artwork.artworkAt(CARD_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
+        )
+        Text(
+            text = buildString {
+                if (artworkUrl == null) append("Artist").append(" · ")
+                append(pluralStringResource(R.plurals.track_count_plural, songs.size, songs.size))
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun DrillDownActionRow(
+    songs: List<Song>,
+    onSongClick: (List<Song>, Int) -> Unit,
+    onShuffle: (List<Song>) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(50.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+                .border(0.5.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                .clickable { if (songs.isNotEmpty()) onShuffle(songs) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                BitChordIcons.Shuffle,
+                contentDescription = stringResource(R.string.shuffle),
+                tint = if (isSystemInDarkTheme()) Color.White else Color.Black,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .height(50.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+                .border(0.5.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                .clickable { if (songs.isNotEmpty()) onSongClick(songs, 0) }
+                .padding(horizontal = 32.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                BitChordIcons.Play,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.play),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+}
+
+@Composable
+private fun DrillDownSongList(
+    label: String,
+    /** The release's cover, where it has one — see [CollectionArtwork]. */
+    artworkUrl: String?,
+    songs: List<Song>,
+    viewType: LibraryViewType,
+    selectedIds: Set<String> = emptySet(),
+    currentSong: Song? = null,
+    isPlaying: Boolean = false,
+    onSongClick: (List<Song>, Int) -> Unit,
+    onSongLongPress: (Song) -> Unit,
+    /** The row's ⋮, where holding it does something else — see [SongRow]. */
+    onSongMore: ((Song) -> Unit)? = null,
+    /** Rows are being ticked: each shows its tick box, see [SongRow]. */
+    selectionMode: Boolean = false,
+    onSongSwipe: (Song, Boolean) -> Unit,
+    onShuffle: (List<Song>) -> Unit,
+    /** The ⋮ in the header, acting on the whole artist or album. */
+    onMore: (() -> Unit)?,
+    onBack: () -> Unit,
+    contentPadding: PaddingValues,
+) {
+    if (viewType == LibraryViewType.GRID) {
+        val gridState = rememberLazyGridState()
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 140.dp),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = PAGE_GUTTER,
+                end = PAGE_GUTTER,
+                top = contentPadding.calculateTopPadding(),
+                bottom = contentPadding.calculateBottomPadding() + 8.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                DrillDownHeader(
+                    label = label,
+                    artworkUrl = artworkUrl,
+                    songs = songs,
+                    onBack = onBack,
+                    onMore = onMore,
+                )
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                DrillDownActionRow(
+                    songs = songs,
+                    onSongClick = onSongClick,
+                    onShuffle = onShuffle,
+                )
+            }
+            itemsIndexed(songs, key = { index, song -> "${song.videoId}_$index" }) { index, song ->
+                SongGridCard(
+                    song = song,
+                    selected = song.videoId in selectedIds,
+                    isCurrent = song.isSameTrackAs(currentSong),
+                    isPlaying = song.isSameTrackAs(currentSong) && isPlaying,
+                    searchPlayingStyle = true,
+                    onClick = { onSongClick(songs, index) },
+                    onLongPress = { onSongLongPress(song) },
+                )
+            }
+        }
+    } else {
+        val listState = rememberLazyListState()
+        // An album's rows show the release's own numbers; an artist's mixed
+        // rows keep positional ones — see [useTrackTags].
+        val numberedByTag = remember(songs) { songs.useTrackTags() }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
+            item {
+                DrillDownHeader(
+                    label = label,
+                    artworkUrl = artworkUrl,
+                    songs = songs,
+                    onBack = onBack,
+                    onMore = onMore,
+                )
+            }
+            item {
+                DrillDownActionRow(
+                    songs = songs,
+                    onSongClick = onSongClick,
+                    onShuffle = onShuffle,
+                )
+            }
+            itemsIndexed(songs, key = { index, song -> "${song.videoId}_$index" }) { index, song ->
+                SongRow(
+                    // Transparent so the page's own background shows through;
+                    // the playing row gets a soft glow instead.
+                    rowBackground = Color.Transparent,
+                    modifier = Modifier.playingGlow(song.isSameTrackAs(currentSong)),
+                    song = song,
+                    selected = song.videoId in selectedIds,
+                    selectionMode = selectionMode,
+                    isCurrent = song.isSameTrackAs(currentSong),
+                    isPlaying = song.isSameTrackAs(currentSong) && isPlaying,
+                    searchPlayingStyle = true,
+                    activeTint = PlayingAccent,
+                    trackNumber = if (numberedByTag) song.trackNumber ?: (index + 1) else (index + 1),
+                    onClick = { onSongClick(songs, index) },
+                    onLongPress = { onSongLongPress(song) },
+                    onMore = onSongMore?.let { more -> { more(song) } },
+                    onSwipeToQueue = { onSongSwipe(song, it) },
+                )
+                if (index < songs.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = NUMBERED_ROW_DIVIDER_INSET),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ── Shared helpers ────────────────────────────────────────────────────────────
+
+/**
+ * Whether this track is a hit for a query typed into [LocalSearchField] — or
+ * into the Search tab with its Library source picked, which has to find the
+ * same tracks this folder would.
+ */
+internal fun Song.matchesSearch(query: String): Boolean =
+    title.contains(query, ignoreCase = true) ||
+        artist.contains(query, ignoreCase = true) ||
+        albumName?.contains(query, ignoreCase = true) == true
+
+private fun List<Song>.sortedForLibrary(order: LocalMusicSort): List<Song> = when (order) {
+    // By the same key the A–Z index files them under, so leading punctuation
+    // or an accent can't put a title out of its letter.
+    LocalMusicSort.TITLE_ASC -> sortedByIndexKey { it.title }
+    LocalMusicSort.TITLE_DESC -> sortedByIndexKey(descending = true) { it.title }
+    LocalMusicSort.DATE_ADDED -> sortedWith(
+        compareByDescending<Song> { it.localDateAddedSeconds ?: Long.MIN_VALUE }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+    LocalMusicSort.DATE_MODIFIED -> sortedWith(
+        compareByDescending<Song> { it.localDateModifiedSeconds ?: Long.MIN_VALUE }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+    LocalMusicSort.LAST_PLAYED -> sortedWith(
+        compareByDescending<Song> { com.music.bitchord.data.settings.LastPlayed.at(it.videoId) }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+    // Oldest first. A song with no date, or one never played, still goes last.
+    LocalMusicSort.DATE_ADDED_OLDEST -> sortedWith(
+        compareBy<Song> { it.localDateAddedSeconds ?: Long.MAX_VALUE }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+    LocalMusicSort.DATE_MODIFIED_OLDEST -> sortedWith(
+        compareBy<Song> { it.localDateModifiedSeconds ?: Long.MAX_VALUE }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+    LocalMusicSort.LAST_PLAYED_OLDEST -> sortedWith(
+        compareBy<Song> {
+            com.music.bitchord.data.settings.LastPlayed.at(it.videoId).takeIf { at -> at > 0L } ?: Long.MAX_VALUE
+        }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+}
+
+/**
+ * Release order for one tag-derived album: by the file's own track number,
+ * falling back to title only for rows whose tags say nothing. Untagged rows
+ * sort after tagged ones rather than interleaving at the head.
+ */
+internal fun List<Song>.sortedForAlbum(): List<Song> {
+    if (none { it.trackNumber != null }) return this
+    return sortedWith(
+        compareBy<Song> { it.trackNumber ?: Int.MAX_VALUE }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+}
+
+/**
+ * Whether a drill-down list is one album's own tracks rather than an artist's
+ * mixed rows: every song names the same album and at least one carries a tag
+ * number. Artist groupings keep positional numbering.
+ */
+internal fun List<Song>.useTrackTags(): Boolean {
+    if (isEmpty() || none { it.trackNumber != null }) return false
+    val album = first().albumName ?: return false
+    return all { it.albumName == album }
+}
+
+/**
+ * The filter box above the tab row.
+ *
+ * Live rather than submit-on-enter: there is no network round trip behind it,
+ * only a list already in memory, so narrowing it on every keystroke costs
+ * nothing and a submit action would just be a tap this screen doesn't need.
+ */
+/**
+ * The library's search field on its own, without the view and sort buttons
+ * a folder's has — for a list that is only ever A to Z.
+ */
+@Composable
+fun LibrarySearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LocalSearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        onOpenSort = null,
+        viewType = LibraryViewType.LIST,
+        onViewTypeToggle = null,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun LocalSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onOpenSort: (() -> Unit)?,
+    viewType: LibraryViewType,
+    onViewTypeToggle: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    // The playing song's colour for the cursor and a selection, as for the
+    // tab under the field.
+    val accent = pageAccent()
+    val selectionColors = remember(accent) {
+        TextSelectionColors(handleColor = accent, backgroundColor = accent.copy(alpha = 0.4f))
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .background(com.music.bitchord.ui.components.fieldFill(frostedSurfaceColor(MaterialTheme.colorScheme.surfaceVariant)), RoundedCornerShape(11.dp))
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Rounded.Search,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.weight(1f)) {
+            CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onBackground,
+                    ),
+                    cursorBrush = SolidColor(accent),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        if (query.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable { onQueryChange("") },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.clear_search),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+        }
+        if (onViewTypeToggle != null) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable {
+                        haptics.play(Haptic.Select)
+                        onViewTypeToggle()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (viewType == LibraryViewType.GRID) BitChordIcons.ListView else BitChordIcons.GridView,
+                    contentDescription = stringResource(
+                        if (viewType == LibraryViewType.GRID) R.string.switch_to_list_view else R.string.switch_to_grid_view,
+                    ),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+            Spacer(Modifier.width(2.dp))
+        }
+        if (onOpenSort != null) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenSort),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Sort,
+                    contentDescription = stringResource(R.string.sort_music),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A library folder tab's options, opened by tapping the tab that is already
+ * picked: whether it lays out as a list or a grid, then how its songs are
+ * ordered. On the same liquid glass the Library's "…" menu opens on, composed
+ * by the app over the page so the glass has the page under it to bend.
+ */
+@Composable
+fun LibraryFolderSortMenu(
+    visible: Boolean,
+    isDownloads: Boolean,
+    /** The tab whose list/grid view the menu sets; null for tabs that only list. */
+    viewTab: Int?,
+    hazeState: HazeState,
+    onDismiss: () -> Unit,
+) {
+    val sortOrder by if (isDownloads) {
+        AppSettings.downloadedMusicSort.collectAsStateWithLifecycle()
+    } else {
+        AppSettings.localMusicSort.collectAsStateWithLifecycle()
+    }
+    val tabViews by com.music.bitchord.data.settings.CustomizationSettings.libraryTabViews
+        .collectAsStateWithLifecycle()
+    val accent = pageAccent()
+    GlassMenuPanel(visible = visible, hazeState = hazeState, onDismiss = onDismiss) {
+        if (viewTab != null) {
+            val current = tabViews.getOrElse(viewTab) { LibraryViewType.LIST }
+            MenuHeading(stringResource(R.string.library_view_heading))
+            listOf(
+                Triple(LibraryViewType.LIST, BitChordIcons.ListView, stringResource(R.string.list_view)),
+                Triple(LibraryViewType.GRID, BitChordIcons.GridView, stringResource(R.string.grid_view)),
+            ).forEach { (type, icon, label) ->
+                FolderMenuRow(
+                    label = label,
+                    icon = icon,
+                    picked = current == type,
+                    accent = accent,
+                    onClick = {
+                        com.music.bitchord.data.settings.CustomizationSettings.setLibraryTabView(viewTab, type)
+                        onDismiss()
+                    },
+                )
+            }
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = LocalContentColor.current.copy(alpha = .2f),
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
+        }
+        MenuHeading(stringResource(R.string.sort_music))
+        // One row for each thing to sort by. The picked row shows its
+        // direction, and a second tap on it turns the direction around.
+        LocalMusicSortField.entries.forEach { field ->
+            val picked = sortOrder.field == field
+            FolderMenuRow(
+                label = field.localizedLabel(),
+                icon = null,
+                picked = picked,
+                accent = accent,
+                direction = if (picked) sortOrder.directionLabel() else null,
+                directionFlipped = sortOrder.isFlipped,
+                onClick = {
+                    val next = sortOrder.afterTapOn(field)
+                    if (isDownloads) AppSettings.setDownloadedMusicSort(next) else AppSettings.setLocalMusicSort(next)
+                    onDismiss()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FolderMenuRow(
+    label: String,
+    icon: ImageVector?,
+    picked: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    /** The picked sort's direction in words, shown with an arrow before the check mark. */
+    direction: String? = null,
+    directionFlipped: Boolean = false,
+) {
+    val color = if (picked) accent else LocalContentColor.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 46.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 20.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(14.dp))
+        }
+        // The label takes all the width the row has left, so it stays on one
+        // line and the check mark column is at the right edge of every row.
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
+        )
+        if (direction != null) {
+            Text(
+                text = direction,
+                style = MaterialTheme.typography.bodyMedium,
+                color = accent.copy(alpha = .8f),
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(4.dp))
+            // Up for the direction a sort starts in, as on the song sort menu.
+            val rotation by animateFloatAsState(
+                targetValue = if (directionFlipped) 180f else 0f,
+                label = "sortDirectionArrow",
+            )
+            Icon(
+                Icons.Rounded.ArrowUpward,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(18.dp).rotate(rotation),
+            )
+            Spacer(Modifier.width(10.dp))
+        }
+        Box(Modifier.size(22.dp)) {
+            if (picked) {
+                Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.selected), tint = accent)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalMusicSortField.localizedLabel(): String = when (this) {
+    LocalMusicSortField.TITLE -> stringResource(R.string.sort_alphabetical)
+    LocalMusicSortField.DATE_ADDED -> stringResource(R.string.sort_date_added_toggle)
+    LocalMusicSortField.DATE_MODIFIED -> stringResource(R.string.sort_date_modified_toggle)
+    LocalMusicSortField.LAST_PLAYED -> stringResource(R.string.sort_last_played)
+}
+
+@Composable
+private fun LocalMusicSort.directionLabel(): String = stringResource(
+    when {
+        field == LocalMusicSortField.TITLE -> if (isFlipped) R.string.sort_z_to_a else R.string.sort_a_to_z
+        isFlipped -> R.string.sort_oldest_first
+        else -> R.string.sort_newest_first
+    },
+)
+
+/** The Downloads-only replacement for the usual search and sort controls. */
+@Composable
+private fun SectionHeader(
+    icon: ImageVector,
+    title: String,
+    modifier: Modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 14.dp),
+    /** The Cached songs folder's: saves every track on it to Downloads. Null hides it. */
+    onDownloadAll: (() -> Unit)? = null,
+    /** The Downloads folder's: removes every saved track. Null hides it. */
+    onDeleteAll: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        // The song cache's copies, saved to Downloads in one go — from disk,
+        // so it works offline.
+        onDownloadAll?.let { download ->
+            TextButton(onClick = download, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Icon(
+                    Icons.Rounded.Download,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(R.string.download_all),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        // The one destructive action that applies to the whole folder. Kept
+        // here rather than in the top bar so it is only a tap away from the
+        // list it empties; the caller asks before doing any damage.
+        onDeleteAll?.let { deleteAll ->
+            TextButton(onClick = deleteAll, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(R.string.delete_all_downloads),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A Cached songs row's own download button, showing where that track's download
+ * stands: tap to save it, a ring while it is queued or saving (tap again to
+ * call it off), a tick once it is in Downloads, and a retry after a failure.
+ *
+ * Read straight from [Downloads] where it is drawn, as the song menu's download
+ * row does, so it moves as the download does without the page reloading.
+ */
+@Composable
+private fun RowDownloadButton(song: Song, onDownload: () -> Unit) {
+    val active by Downloads.active.collectAsStateWithLifecycle()
+    val saved by Downloads.saved.collectAsStateWithLifecycle()
+    val state = active[song.videoId]
+    val done = state == null && song.videoId in saved
+    val accent = PlayingAccent
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable(enabled = !done) {
+                when (state) {
+                    is DownloadState.Queued, is DownloadState.Running -> Downloads.cancel(song.videoId)
+                    else -> onDownload()
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        when (state) {
+            is DownloadState.Running -> if (state.fraction > 0f) {
+                CircularProgressIndicator(
+                    progress = { state.fraction },
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = accent,
+                )
+            } else {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
+            }
+            is DownloadState.Queued ->
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
+            is DownloadState.Failed -> Icon(
+                Icons.Rounded.ErrorOutline,
+                contentDescription = stringResource(R.string.retry),
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp),
+            )
+            null -> Icon(
+                if (done) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
+                contentDescription = stringResource(if (done) R.string.downloaded else R.string.download),
+                tint = if (done) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+
+/** A soft wash of the accent behind the playing row, fading in and out. */
+@Composable
+private fun Modifier.playingGlow(current: Boolean): Modifier {
+    val strength by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (current) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(450),
+        label = "playingGlow",
+    )
+    val accent = PlayingAccent
+    return this.drawBehind {
+        if (strength > 0f) {
+            drawRect(
+                brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    0f to accent.copy(alpha = 0.22f * strength),
+                    0.7f to accent.copy(alpha = 0.06f * strength),
+                    1f to Color.Transparent,
+                ),
+            )
+        }
+    }
+}

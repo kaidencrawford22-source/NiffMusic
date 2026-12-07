@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Kept for the legacy-app notice; see OldAppNotice. -->
+    <queries>
+        <package android:name="com.steeben.bitchord" />
+    </queries>
+
+    <application
+        android:label="NiffMusic"
+        android:usesCleartextTraffic="true"
+        tools:replace="android:label,android:usesCleartextTraffic" />
+</manifest>

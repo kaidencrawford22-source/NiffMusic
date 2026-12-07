@@ -1,0 +1,537 @@
+package com.music.bitchord.ui.player
+
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import coil3.compose.LocalPlatformContext
+import com.music.bitchord.ui.graphics.forPixelAccess
+import com.music.bitchord.ui.graphics.paletteSwatches
+import com.music.bitchord.ui.graphics.toImageBitmap
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.music.bitchord.ui.graphics.ColorUtils
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.CARD_ART_PX
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.min
+import kotlin.math.sin
+
+private val FallbackColors = listOf(
+    Color(0xFF3A1C71),
+    Color(0xFFD76D77),
+    Color(0xFF2B5876),
+    Color(0xFFFFAF7B),
+)
+
+/** The four mesh colours, wrapped so the backdrop can skip recomposition. */
+@Immutable
+data class MeshPalette(
+    val colors: List<Color>,
+    /**
+     * The colours actually found in the artwork, most common first — none of
+     * the stock or fanned-out fill [colors] may carry. Empty until the artwork
+     * has been read (or if it couldn't be).
+     */
+    val art: List<Color> = emptyList(),
+)
+
+/**
+ * The Apple Music "Now Playing" backdrop: four luminous colour blobs sampled
+ * from the album art, drawn as soft radial gradients and blurred into a mesh.
+ * Colour changes on track skip crossfade over ~1.4s instead of snapping.
+ *
+ * The blobs drift when there is a reason to — the player opening, or
+ * [trackKey] changing — and then come to rest. They used to orbit forever,
+ * which meant re-blurring a full-screen layer at display refresh rate for as
+ * long as the player was up: the most expensive thing in the app, for motion
+ * that reads as ambient at best and is invisible while the phone is in a
+ * pocket. The settled frame looks the same; only the battery drain is gone.
+ */
+@Composable
+fun MeshGradientBackground(
+    palette: MeshPalette,
+    modifier: Modifier = Modifier,
+    trackKey: Any? = null,
+    driftMillis: Int = 8_000,
+    /**
+     * Keep the blobs orbiting instead of letting them settle.
+     *
+     * Off everywhere the mesh fills a screen, for the reason in the class note:
+     * a full-screen blur re-drawn at refresh rate is the most expensive thing
+     * this app does, and nobody is looking at it. On the Replay's cards it is
+     * the opposite trade — the surface is a few hundred dp of a card the user
+     * has deliberately opened and is looking straight at, the motion is what
+     * makes the card feel like an object rather than a picture of one, and
+     * "reduce animation" still stops it dead.
+     */
+    continuous: Boolean = false,
+    /**
+     * How far the blobs are smeared. The default is sized for a full screen;
+     * a small surface needs proportionally less, or the four colours blend into
+     * one wash before they reach its edges.
+     */
+    blurRadius: Dp = 64.dp,
+    /**
+     * Off for a surface that should read as a still image: colours snap
+     * straight to target instead of crossfading, and the blobs never drift
+     * on a [trackKey] change, only settling once on first composition. The
+     * Replay page and its cards use this — a grid of these redrawing a
+     * blurred layer every time a card is opened or swiped past was the
+     * expensive case the class note above warns about, multiplied by however
+     * many cards are on screen.
+     */
+    animated: Boolean = true,
+) {
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+
+    val tuned = (palette.colors.ifEmpty { FallbackColors } + FallbackColors)
+        .take(4)
+        .map { it.tuned() }
+
+    // Each colour slot crossfades independently when the track (palette) changes,
+    // unless "reduce animation" is on, in which case colours snap straight to target.
+    val colorSpec: AnimationSpec<Color> = if (reduceAnimation || !animated) snap() else tween(1400)
+    val animatedColors = tuned.mapIndexed { index, color ->
+        animateColorAsState(color, colorSpec, label = "meshColor$index").value
+    }
+    val baseColor by animateColorAsState(tuned.first().dimmed(), colorSpec, label = "meshBase")
+
+    // Read in the draw lambda, not here: an Animatable read during draw
+    // invalidates only the drawing, leaving composition out of the loop.
+    val phase = remember { Animatable(0f) }
+    LaunchedEffect(trackKey, reduceAnimation, continuous, animated) {
+        when {
+            !animated || reduceAnimation -> phase.snapTo(0f)
+            // A full turn at a time, restarted rather than looped with an
+            // infinite spec: the blobs' speeds are irrational multiples of each
+            // other, so the pattern never repeats, and a linear phase keeps the
+            // orbit even instead of easing to a halt each lap.
+            continuous -> while (isActive) {
+                phase.animateTo(
+                    targetValue = phase.value + (2 * PI).toFloat(),
+                    animationSpec = tween(driftMillis * 4, easing = LinearEasing),
+                )
+            }
+            else -> phase.animateTo(
+                targetValue = phase.value + DRIFT_RADIANS,
+                animationSpec = tween(driftMillis, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+
+    // Scale up slightly so the blur's clamped edges never show, then blur the
+    // whole layer (RenderEffect, API 31+; a no-op below — the radial falloff
+    // already reads soft there).
+    //
+    // Clipped on the way out, and from a layer of its own rather than by setting
+    // `clip` on the one below: that one clips what is drawn *into* it, in its own
+    // coordinates, and the scale is applied after — so the overhang the scale
+    // creates survives it. This has to sit outside the scale to contain it.
+    //
+    // The overhang is a third of the backdrop's width and it is painted, not
+    // transparent: whatever this is standing in gets it. Off a full-window sheet
+    // that is the far side of the window and nobody ever saw it, which is how it
+    // went unnoticed; in a pane beside a page it was a hand's width of gradient
+    // laid over the feed.
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .graphicsLayer {
+                scaleX = 1.3f
+                scaleY = 1.3f
+            }
+            .background(baseColor)
+            .blur(blurRadius),
+    ) {
+        val anchors = listOf(
+            Offset(0.20f, 0.25f),
+            Offset(0.80f, 0.20f),
+            Offset(0.75f, 0.80f),
+            Offset(0.25f, 0.75f),
+        )
+        val speeds = listOf(1f, -0.7f, 0.85f, -1.15f)
+        val drift = phase.value
+
+        animatedColors.forEachIndexed { index, color ->
+            val anchor = anchors[index]
+            val center = Offset(
+                x = (anchor.x + 0.16f * cos(drift * speeds[index] + index * 1.7f)) * size.width,
+                y = (anchor.y + 0.16f * sin(drift * speeds[index] * 0.9f + index * 2.3f)) * size.height,
+            )
+            val radius = size.maxDimension * 0.62f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(color.copy(alpha = 0.85f), color.copy(alpha = 0f)),
+                    center = center,
+                    radius = radius,
+                ),
+                radius = radius,
+                center = center,
+            )
+        }
+
+        // Gentle scrim so white text stays legible over bright art.
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Black.copy(alpha = 0.10f),
+                    Color.Black.copy(alpha = 0.38f),
+                ),
+            ),
+        )
+    }
+}
+
+/**
+ * Vivi 7.0.1's `PlayerBackgroundStyle.GLOW_ANIMATED` — the backdrop behind the
+ * classic (non-Apple-V2) M3E player — adapted to NiffMusic's artwork palette.
+ *
+ * Vivi paints a pitch-black base and six radial-gradient blobs whose centres
+ * and radii oscillate on one shared 20-second linear phase; each blob's colour
+ * rotates through the artwork palette on that same phase. A palette change
+ * crossfades the whole layer over 1.2s (Vivi's `AnimatedContent` tween), while
+ * a track key restarts the phase. There is no blur or scrim: the softness comes
+ * from the gradients' own three stops.
+ *
+ * Kept intentionally cheap to mount — the player only shows this layer while
+ * audio is advancing and nothing is covering the backdrop. Reduce-animation
+ * freezes the phase at its first frame; the colours then hold, too.
+ */
+@Composable
+fun M3eGlowBackdrop(
+    palette: MeshPalette,
+    playing: Boolean,
+    trackKey: Any? = null,
+    modifier: Modifier = Modifier,
+) {
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    Crossfade(
+        targetState = palette,
+        animationSpec = if (reduceAnimation) snap() else tween<Float>(1200),
+        label = "m3eGlowPalette",
+    ) { glowPalette ->
+        // A track change restarts the 20s phase; pausing/resuming remounts the
+        // layer from the player, so starting over there is invisible too.
+        key(trackKey, playing, reduceAnimation) {
+            val infiniteTransition = rememberInfiniteTransition(label = "GlowAnimation")
+            val progress by infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween<Float>(20000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "glowProgress",
+            )
+            val phase = if (reduceAnimation || !playing) 0f else progress
+
+            val glowColors = remember(glowPalette) {
+                val found = (glowPalette.art.ifEmpty { glowPalette.colors } + FallbackColors)
+                    .distinct()
+                    .map { it.tuned() }
+                    .take(M3E_GLOW_BLOBS)
+                if (found.size >= M3E_GLOW_BLOBS) {
+                    found
+                } else {
+                    found + List(M3E_GLOW_BLOBS - found.size) { FallbackColors[it % FallbackColors.size].tuned() }
+                }
+            }
+            val animatedColors = glowColors.mapIndexed { index, color ->
+                animateColorAsState(
+                    targetValue = color,
+                    animationSpec = if (reduceAnimation) snap() else tween(1200),
+                    label = "m3eGlowColor$index",
+                ).value
+            }
+
+            // The same rotation Vivi's rotatedColorAt() uses: each blob drifts
+            // one place through the palette per phase, interpolating between
+            // neighbours so a colour change never cuts.
+            fun rotatedColorAt(index: Int): Color {
+                val size = animatedColors.size
+                val at = index.toFloat() + phase * size
+                val a = floor(at).toInt() % size
+                val b = (a + 1) % size
+                return lerp(animatedColors[a], animatedColors[b], at - floor(at))
+            }
+
+            fun oscillate(min: Float, max: Float, phaseOffset: Float): Float {
+                val v = sin(2f * PI.toFloat() * (phase + phaseOffset))
+                return min + (max - min) * ((v + 1f) * 0.5f)
+            }
+
+            val blobColors = List(M3E_GLOW_BLOBS) { rotatedColorAt(it) }
+            val positions = listOf(
+                Triple(oscillate(0.0f, 1.0f, 0.00f), oscillate(0.0f, 0.5f, 0.07f), oscillate(0.8f, 1.6f, 0.12f)),
+                Triple(oscillate(1.0f, 0.0f, 0.20f), oscillate(0.5f, 1.0f, 0.25f), oscillate(0.7f, 1.5f, 0.18f)),
+                Triple(oscillate(0.2f, 0.8f, 0.33f), oscillate(0.8f, 0.2f, 0.36f), oscillate(0.6f, 1.4f, 0.29f)),
+                Triple(oscillate(0.3f, 0.7f, 0.44f), oscillate(0.2f, 0.8f, 0.41f), oscillate(0.9f, 1.7f, 0.47f)),
+                Triple(oscillate(0.4f, 0.6f, 0.55f), oscillate(0.0f, 1.0f, 0.51f), oscillate(0.7f, 1.5f, 0.58f)),
+                Triple(oscillate(0.0f, 1.0f, 0.66f), oscillate(0.5f, 0.7f, 0.62f), oscillate(0.8f, 1.8f, 0.69f)),
+            )
+            // Vivi's per-blob inner stops, in the same order.
+            val innerStops = listOf(
+                listOf(0.85f, 0.50f),
+                listOf(0.80f, 0.45f),
+                listOf(0.75f, 0.40f),
+                listOf(0.70f, 0.35f),
+                listOf(0.65f, 0.30f),
+                listOf(0.60f, 0.25f),
+            )
+
+            Canvas(modifier = modifier.fillMaxSize().clipToBounds()) {
+                drawRect(color = Color(0xFF050505))
+                for (index in 0 until M3E_GLOW_BLOBS) {
+                    val (ox, oy, radiusScale) = positions[index]
+                    val color = blobColors[index]
+                    val center = Offset(size.width * ox, size.height * oy)
+                    val radius = size.width * radiusScale
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                color.copy(alpha = innerStops[index][0]),
+                                color.copy(alpha = innerStops[index][1]),
+                                Color.Transparent,
+                            ),
+                            center = center,
+                            radius = radius,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val M3E_GLOW_BLOBS = 6
+
+/**
+ * Loads the artwork with Coil (software bitmap, thumbnail-sized) and pulls a
+ * 4-colour palette out of it. Recomputes when [imageUrl] changes.
+ *
+ * A track's motion artwork is frequently lit nothing like its still sleeve —
+ * a different shot, a different grade. [canvasFrame], a frame captured off
+ * the playing clip once one is available, is quantised the same way and
+ * takes over from there, crossfading in exactly like a track skip.
+ */
+@Composable
+fun rememberArtworkColors(imageUrl: String?, canvasFrame: ImageBitmap? = null): MeshPalette {
+    val context = LocalPlatformContext.current
+    var palette by remember(imageUrl) { mutableStateOf(MeshPalette(FallbackColors)) }
+
+    LaunchedEffect(imageUrl) {
+        if (imageUrl == null) return@LaunchedEffect
+        val request = ImageRequest.Builder(context)
+            .data(imageUrl.artworkAt(CARD_ART_PX)) // the copy lists already hold
+            .size(128) // palette quality is fine at thumbnail size, and it's fast
+            .forPixelAccess() // Palette needs pixel access
+            .build()
+        val loader = SingletonImageLoader.get(context)
+        val bitmap = (loader.execute(request) as? SuccessResult)?.image?.toImageBitmap()
+            // Not every artwork URL takes a size; try it as it is before
+            // giving up and leaving the stock colours up.
+            ?: (
+                loader.execute(
+                    ImageRequest.Builder(context).data(imageUrl).size(128).forPixelAccess().build(),
+                ) as? SuccessResult
+                )?.image?.toImageBitmap()
+            ?: return@LaunchedEffect
+        palette = withContext(Dispatchers.Default) { MeshPalette(paletteOf(bitmap), artSwatches(bitmap)) }
+    }
+
+    LaunchedEffect(canvasFrame) {
+        val frame = canvasFrame ?: return@LaunchedEffect
+        // Reject near-black frames (first read after surface recreation, before
+        // ExoPlayer decodes real content).  A dark sleeve will still exceed the
+        // threshold because compression noise pushes mean luminance above ~12.
+        if (isLikelyBlackFrame(frame)) return@LaunchedEffect
+        palette = withContext(Dispatchers.Default) { MeshPalette(paletteOf(frame), artSwatches(frame)) }
+    }
+    return palette
+}
+
+/**
+ * How far the blobs travel in one settle. A shade under half a turn: enough
+ * that the backdrop visibly reacts to a track change, short of a full orbit
+ * that would land the blobs back where they started.
+ */
+private const val DRIFT_RADIANS = (PI * 0.45f).toFloat()
+
+/**
+ * Four mesh colours drawn from the artwork.
+ *
+ * The named swatches — vibrant, muted and friends — are a convenience over the
+ * full set, and on dark or desaturated sleeves every vibrant slot comes back
+ * null: Karan Aujla's marble interior fills two of the five. Topping the rest
+ * up from [FallbackColors] is what left those covers sitting under the stock
+ * purple. So the whole swatch list is read instead, and any shortfall is
+ * derived from the art's own colours rather than borrowed.
+ */
+/** Every colour the artwork has, most common first, near-black and near-white included. */
+private fun artSwatches(bitmap: ImageBitmap): List<Color> =
+    paletteSwatches(bitmap, 24, true)
+        .sortedByDescending { it.population }
+        .map { Color(it.rgb) }
+
+/**
+ * The player's four mesh colours for [bitmap], for surfaces that draw from the
+ * artwork somewhere the mesh itself doesn't run, such as the Automix mix view.
+ */
+fun artworkMeshColors(bitmap: ImageBitmap): List<Color> = paletteOf(bitmap)
+
+private fun paletteOf(bitmap: ImageBitmap): List<Color> {
+    fun swatchesOf(clearFilters: Boolean): List<Color> =
+        paletteSwatches(bitmap, 24, clearFilters)
+            .sortedByDescending { it.population }
+            .map { Color(it.rgb) }
+
+    val found = swatchesOf(clearFilters = false).ifEmpty {
+        // The default filter discards near-black and near-white, which on a
+        // monochrome sleeve can be everything there is.
+        swatchesOf(clearFilters = true)
+    }
+
+    return found.meshColors()
+}
+
+/**
+ * Picks the four blobs out of [this] (the art's swatches, most common first),
+ * colour before white.
+ *
+ * Ranking on population alone handed a pale sleeve four shades of paper: the
+ * white field outnumbers the lilac hair or the blue sky a hundred to one, and
+ * once [tuned] clamps those greys into the mesh's lightness band the backdrop
+ * reads as flat grey. So the art's chromatic swatches go first, ranked by how
+ * colourful they are against the square root of how much of the art they
+ * cover (the same trade the accent makes). At most one neutral is kept, so a
+ * sleeve that really is mostly white still has a cool wash in the mix, and any
+ * slots left are fanned out from the chromatic colours rather than from greys.
+ * A sleeve with no colour at all falls back to the old population order.
+ */
+internal fun List<Color>.meshColors(): List<Color> {
+    if (isEmpty()) return FallbackColors
+    val (chromatic, neutral) = partition { it.chroma() >= MESH_MIN_CHROMA }
+    if (chromatic.isEmpty()) {
+        val distinct = distinctEnough()
+        return if (distinct.size >= 4) distinct.take(4) else distinct.expandedToFour()
+    }
+    val populationRank = withIndex().associate { (i, c) -> c to i }
+    val colourful = chromatic
+        .sortedByDescending { color ->
+            // Earlier in the list means more common; turn rank into a weight.
+            val weight = 1f / (1 + (populationRank[color] ?: 0))
+            color.chroma() * kotlin.math.sqrt(weight)
+        }
+        .distinctEnough()
+    if (colourful.size >= 4) return colourful.take(4)
+    val picked = (colourful + neutral.take(1)).distinctEnough()
+    if (picked.size >= 4) return picked.take(4)
+    val out = picked.toMutableList()
+    var step = 1
+    while (out.size < 4) {
+        out += colourful[(step - 1) % colourful.size].shifted(24f * step, 0.12f * step)
+        step++
+    }
+    return out
+}
+
+/** Colourfulness as max minus min channel, 0..1: unlike HSL saturation, near-white tints score low. */
+private fun Color.chroma(): Float = maxOf(red, green, blue) - minOf(red, green, blue)
+
+/**
+ * The chroma a swatch needs to count as a colour rather than a grey. Low on
+ * purpose: a washed lavender like the sleeve this was tuned on sits around 0.2.
+ */
+private const val MESH_MIN_CHROMA = 0.10f
+
+/** Drop near-duplicates, so the four blobs don't collapse into one wash. */
+private fun List<Color>.distinctEnough(): List<Color> {
+    val kept = mutableListOf<Color>()
+    forEach { color -> if (kept.none { it.isCloseTo(color) }) kept += color }
+    return kept
+}
+
+private fun Color.isCloseTo(other: Color): Boolean {
+    val a = hsl()
+    val b = other.hsl()
+    val hueGap = abs(a[0] - b[0]).let { min(it, 360f - it) }
+    return hueGap < 15f && abs(a[2] - b[2]) < 0.12f
+}
+
+/** Fill the empty slots off the art itself, fanning hue and lightness out. */
+private fun List<Color>.expandedToFour(): List<Color> {
+    val out = toMutableList()
+    var step = 1
+    while (out.size < 4) {
+        out += this[(out.size - size) % size].shifted(24f * step, 0.12f * step)
+        step++
+    }
+    return out
+}
+
+private fun Color.shifted(hue: Float, lightness: Float): Color {
+    val hsl = hsl()
+    hsl[0] = (hsl[0] + hue) % 360f
+    hsl[2] = (hsl[2] + lightness).coerceIn(0.2f, 0.7f)
+    return Color(ColorUtils.HSLToColor(hsl))
+}
+
+private fun Color.hsl(): FloatArray =
+    FloatArray(3).also { ColorUtils.colorToHSL(toArgb(), it) }
+
+/** Boost saturation and clamp lightness so any artwork yields a rich, non-muddy mesh. */
+private fun Color.tuned(): Color {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(toArgb(), hsl)
+    hsl[1] = (hsl[1] * 1.35f).coerceAtMost(1f)
+    hsl[2] = hsl[2].coerceIn(0.28f, 0.58f)
+    return Color(ColorUtils.HSLToColor(hsl))
+}
+
+private fun Color.dimmed(): Color {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(toArgb(), hsl)
+    hsl[2] = 0.12f
+    return Color(ColorUtils.HSLToColor(hsl))
+}

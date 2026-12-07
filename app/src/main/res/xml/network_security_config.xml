@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Everything this app talks to is HTTPS, and the manifest keeps cleartext off
+  for it. The one exception is the Spotify bridge: Soloist writes PCM into a
+  FIFO, the app serves it as a WAV over a socket bound to 127.0.0.1, and
+  ExoPlayer opens that URL. Loopback traffic never leaves the phone, so it is
+  the only place cleartext is allowed.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

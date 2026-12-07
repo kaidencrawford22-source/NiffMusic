@@ -1,0 +1,541 @@
+package com.music.bitchord.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material.icons.rounded.FormatClear
+import androidx.compose.material.icons.rounded.HideImage
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.music.bitchord.R
+import com.music.bitchord.data.model.BrowseType
+import com.music.bitchord.data.settings.CustomizationSettings
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.UserPlaylist
+import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.download.DownloadState
+import com.music.bitchord.download.Downloads
+import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.screens.playlistTakesGeneratedImage
+import java.util.Locale
+
+/**
+ * The album or playlist a long-press is acting on.
+ *
+ * Deliberately not one of the browse models: every surface in the app describes
+ * a release with a different type — a [com.music.bitchord.data.model.ShelfItem]
+ * on the home feed, a [com.music.bitchord.data.model.BrowseItem] in search, a
+ * [com.music.bitchord.data.model.DetailPage] on the page itself, a plain album
+ * name on the Local Music tab — and the menu needs the same five things from
+ * all of them.
+ */
+data class BrowseTarget(
+    /**
+     * What to fetch the track list with, or null when there is nothing to
+     * fetch: a Local Music album is a grouping of rows already on screen, not
+     * a page anything can be asked for.
+     */
+    val browseId: String?,
+    val title: String,
+    val subtitle: String,
+    val thumbnailUrl: String? = null,
+    val type: BrowseType = BrowseType.OTHER,
+    /**
+     * The tracks already in hand. Empty for a card whose page was never
+     * opened — the queue actions then fetch the listing themselves, which is
+     * why they are offered either way.
+     */
+    val songs: List<Song> = emptyList(),
+    /**
+     * Set when this is one of the account's own playlists, which is the only
+     * case where renaming and deleting are things that can be done to it.
+     *
+     * Filled in where the sheet is raised rather than by whatever built the
+     * target: only the playlist's own page states who made it, so for a card
+     * this has to be sent for and arrives after the sheet is already up. Left
+     * null by every caller, and null is also the honest answer while the
+     * question is still out.
+     */
+    val playlist: UserPlaylist? = null,
+    /**
+     * False when the menu was opened from the page it would otherwise navigate
+     * to — the release page's own overflow. Play, Shuffle and Open are already
+     * on that page, so there they are left off the sheet.
+     */
+    val fromCard: Boolean = true,
+    /**
+     * The id this release is recorded under in [com.music.bitchord.download.Downloads.collections],
+     * when it was downloaded whole — set so [onDelete] in the caller can offer
+     * "Delete download" alongside (or instead of) deleting the account's own
+     * copy.
+     *
+     * Left for the caller to resolve rather than derived here: a card off the
+     * Local Music screen has no browse id to derive it from at all (see
+     * `albumEntries` in `LocalMusicScreen`), while a real page's id needs
+     * `Downloads.recordIdOf` run on it first for a downloaded playlist. Both are
+     * questions about the download record, not about what this sheet is.
+     */
+    val downloadId: String? = null,
+)
+
+/**
+ * Long-press menu for an album or playlist — the collection-level counterpart
+ * to [SongActionsSheet].
+ *
+ * Every action is optional, and which ones a caller passes is how the same
+ * sheet serves a card on the home feed and the page that card opens. A card
+ * has no other way to play its album without navigating to it, so it gets Play
+ * and Shuffle; the page's own header already carries both, so there they are
+ * null and the sheet is the queue rows and the download.
+ *
+ * The queue rows are always offered. They are the reason this menu exists: a
+ * release is exactly the kind of thing someone wants *after* what is playing
+ * rather than instead of it, and until now the only way to queue one was to
+ * open it and long-press its tracks one at a time.
+ *
+ * Deleting asks a second time, in place. A playlist is the only thing in this
+ * app whose loss can't be undone by tapping the same row again, and a
+ * mis-tapped card in a shelf is exactly how it would happen.
+ */
+@Composable
+fun BrowseActionsSheet(
+    target: BrowseTarget,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    modifier: Modifier = Modifier,
+    onPlay: (() -> Unit)? = null,
+    onShuffle: (() -> Unit)? = null,
+    /** Null where the sheet was opened from the page it would navigate to. */
+    onOpen: (() -> Unit)? = null,
+    onDownloadAll: (() -> Unit)? = null,
+    /**
+     * Shares the release's own YouTube Music link — the album/playlist
+     * counterpart to a track's own Share row in [SongActionsSheet]. Null for
+     * anything with no such link to share: an artist card, or a page built
+     * from something other than a real browse id (a Local Music grouping).
+     */
+    onShare: (() -> Unit)? = null,
+    /**
+     * Set whenever [target] is a playlist, regardless of who owns it — pinning
+     * doesn't touch the account, only what sits at the top of this device's
+     * Library tab. Null everywhere else (albums, artists), where "pin" has
+     * nothing to mean.
+     */
+    isPinned: Boolean = false,
+    onTogglePin: (() -> Unit)? = null,
+    /** Adds the release to the Home speed dial, or takes it off. Null hides the row. */
+    onToggleSpeedDial: (() -> Unit)? = null,
+    inSpeedDial: Boolean = false,
+    onRename: ((String) -> Unit)? = null,
+    /**
+     * Opens the reorder sheet for one of the account's own playlists — set
+     * under the same rule as [onRename], since YouTube refuses to rearrange a
+     * playlist the account only saved.
+     */
+    onReorder: (() -> Unit)? = null,
+    /**
+     * Picks an image to stand in for a playlist's cover on this device — see
+     * [com.music.bitchord.data.CustomCovers]. Offered for any playlist, owned
+     * or not, since nothing about it touches the account. Null hides the row.
+     */
+    onSetCustomCover: (() -> Unit)? = null,
+    /** Puts the playlist's own cover back. Null when no custom one is set. */
+    onRemoveCustomCover: (() -> Unit)? = null,
+    /**
+     * Picks which of the album's own covers stands for it — see
+     * [com.music.bitchord.data.AlbumArtChoices]. Null hides the row.
+     */
+    onChooseAlbumArt: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+    /**
+     * Removes the files this release was downloaded as, when it was downloaded
+     * whole — see [BrowseTarget.downloadId]. Independent of [onDelete]: that one
+     * deletes the playlist from the account, this one only ever touches what's
+     * on the device, so both can be offered together for an owned playlist that
+     * also happens to be downloaded.
+     */
+    onDeleteDownload: (() -> Unit)? = null,
+    /**
+     * [SongActionsPresentation.Menu] draws only the rows, compact, for the
+     * popup a held card lifts into — [HeldContextMenu] shows the card itself,
+     * so the header here would only say the same thing twice.
+     */
+    presentation: SongActionsPresentation = SongActionsPresentation.Sheet,
+    /**
+     * Rename in the popup: a text field and its keyboard have no place on a
+     * menu floating over the page, so the popup hands the job to the sheet,
+     * which then opens straight on the form via [startRenaming].
+     */
+    onRenameInSheet: (() -> Unit)? = null,
+    startRenaming: Boolean = false,
+    /** Starts a radio off the target (an artist's top song). Null hides the row. */
+    onStartRadio: (() -> Unit)? = null,
+    /** Plays these tracks as an AI Mix — see [com.music.bitchord.playback.AiMix]. Null hides the row. */
+    onAiMix: (() -> Unit)? = null,
+    /** An AI Mix is playing: the row says so, in the accent. */
+    aiMixActive: Boolean = false,
+    /** An artist's star: whether the account follows them, null while unknown or not offered. */
+    favorite: Boolean? = null,
+    onToggleFavorite: (() -> Unit)? = null,
+    /** The star is still being asked for: its row is shown, unlit and untappable. */
+    favoritePending: Boolean = false,
+    /** Opened off a Home dial: takes the tile off it. Null hides the row. */
+    onRemoveFromDial: (() -> Unit)? = null,
+    /** Opened off a Home dial: shows or hides the tile's title there. Null hides the row. */
+    onToggleDialLabel: (() -> Unit)? = null,
+    dialLabelHidden: Boolean = false,
+) {
+    // An artist's menu is about the artist, not a release: no queue rows,
+    // downloads or shares — it is opened to go to them, play them or star them.
+    val artistMenu = target.type == BrowseType.ARTIST
+    val menu = presentation == SongActionsPresentation.Menu
+    var renaming by remember { mutableStateOf(startRenaming) }
+    var confirmingDelete by remember { mutableStateOf(false) }
+    var confirmingDeleteDownload by remember { mutableStateOf(false) }
+
+    val playlist = target.playlist
+    if (renaming && playlist != null && onRename != null) {
+        RenamePlaylistForm(
+            playlist = playlist,
+            onBack = { renaming = false },
+            onRename = onRename,
+            modifier = modifier,
+        )
+        return
+    }
+
+    CompositionLocalProvider(LocalActionRowStyle provides if (menu) ActionRowStyle.Menu else ActionRowStyle.Sheet) {
+        Column(
+            modifier
+                .fillMaxWidth()
+                .then(if (menu) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+        ) {
+            if (!menu) {
+                BrowseSheetHeader(target)
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+            }
+
+            if (artistMenu) {
+                onOpen?.let { ActionRow(BitChordIcons.ChevronRight, target.type.localizedOpenLabel(), onClick = it) }
+                onToggleSpeedDial?.let {
+                    ActionRow(
+                        BitChordIcons.Pin,
+                        stringResource(if (inSpeedDial) R.string.remove_from_speed_dial else R.string.add_to_speed_dial),
+                        onClick = it,
+                    )
+                }
+                onShuffle?.let { ActionRow(BitChordIcons.Shuffle, stringResource(R.string.shuffle), onClick = it) }
+                onStartRadio?.let { ActionRow(Icons.Rounded.Radio, stringResource(R.string.start_radio), onClick = it) }
+                onAiMix?.let {
+                    ActionRow(
+                        BitChordIcons.AiMix,
+                        stringResource(R.string.ai_mix),
+                        value = if (aiMixActive) stringResource(R.string.ai_mix_enabled) else null,
+                        highlighted = aiMixActive,
+                        onClick = it,
+                    )
+                }
+                if (favorite != null && onToggleFavorite != null) {
+                    ActionRow(
+                        if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        stringResource(if (favorite) R.string.unfavorite_artist else R.string.favorite_artist),
+                        onClick = onToggleFavorite,
+                    )
+                } else if (favoritePending) {
+                    ActionRow(
+                        Icons.Rounded.StarBorder,
+                        stringResource(R.string.favorite_artist),
+                        enabled = false,
+                        onClick = {},
+                    )
+                }
+                onToggleDialLabel?.let {
+                    ActionRow(
+                        if (dialLabelHidden) Icons.Rounded.Title else Icons.Rounded.FormatClear,
+                        stringResource(if (dialLabelHidden) R.string.show_dial_title else R.string.hide_dial_title),
+                        onClick = it,
+                    )
+                }
+                onRemoveFromDial?.let {
+                    ActionRow(Icons.Rounded.RemoveCircleOutline, stringResource(R.string.remove_from_dial), onClick = it)
+                }
+                return@Column
+            }
+            onPlay?.let { ActionRow(Icons.Rounded.PlayArrow, stringResource(R.string.play), onClick = it) }
+            onShuffle?.let { ActionRow(BitChordIcons.Shuffle, stringResource(R.string.shuffle), onClick = it) }
+            onStartRadio?.let { ActionRow(Icons.Rounded.Radio, stringResource(R.string.start_radio), onClick = it) }
+            onAiMix?.let {
+                ActionRow(
+                    BitChordIcons.AiMix,
+                    stringResource(R.string.ai_mix),
+                    value = if (aiMixActive) stringResource(R.string.ai_mix_enabled) else null,
+                    highlighted = aiMixActive,
+                    onClick = it,
+                )
+            }
+            ActionRow(
+                Icons.AutoMirrored.Rounded.PlaylistPlay,
+                stringResource(R.string.play_next),
+                onClick = onPlayNext,
+            )
+            ActionRow(
+                Icons.AutoMirrored.Rounded.QueueMusic,
+                stringResource(R.string.add_to_queue),
+                onClick = onAddToQueue,
+            )
+            onToggleDialLabel?.let {
+                ActionRow(
+                    if (dialLabelHidden) Icons.Rounded.Title else Icons.Rounded.FormatClear,
+                    stringResource(if (dialLabelHidden) R.string.show_dial_title else R.string.hide_dial_title),
+                    onClick = it,
+                )
+            }
+            onRemoveFromDial?.let {
+                ActionRow(Icons.Rounded.RemoveCircleOutline, stringResource(R.string.remove_from_dial), onClick = it)
+            }
+            onDownloadAll?.let { download ->
+                // Saying which of the three it is, rather than offering the same row
+                // whatever the state — this is where a release is asked for now that
+                // its page's header spends that spot on the search, and a menu that
+                // can't say "already on the device" leaves the question open. The
+                // tap is left live in every state: [Downloads.enqueue] leaves a
+                // track that is saved, queued or running alone.
+                val active by Downloads.active.collectAsStateWithLifecycle()
+                val requested by Downloads.requested.collectAsStateWithLifecycle()
+                val saved by Downloads.saved.collectAsStateWithLifecycle()
+                // Only the tracks *this release* asked for — two releases can share
+                // a track, and reading the whole queue would show this release
+                // waiting on a download some other one started. Failed entries stay
+                // in [Downloads.active] until dismissed, and a failure is not a wait.
+                val waiting = target.browseId?.let { requested[it] }.orEmpty().any { id ->
+                    when (active[id]) {
+                        is DownloadState.Queued, is DownloadState.Running -> true
+                        else -> false
+                    }
+                }
+                // The same reading [DownloadedBadge] does per row: a release counts
+                // as downloaded once every one of its tracks is in the saved set,
+                // not from any record of the release itself. Empty for a card whose
+                // page was never opened, which is not an answer either way.
+                val ids = remember(target.songs) { target.songs.mapTo(HashSet()) { it.videoId } }
+                val downloaded = !waiting && ids.isNotEmpty() && ids.all { it in saved }
+                ActionRow(
+                    icon = when {
+                        waiting -> BitChordIcons.Clock
+                        downloaded -> BitChordIcons.Check
+                        else -> BitChordIcons.Download
+                    },
+                    label = stringResource(R.string.download_all),
+                    value = when {
+                        waiting -> stringResource(R.string.downloading)
+                        downloaded -> stringResource(R.string.downloaded)
+                        else -> null
+                    },
+                    onClick = download,
+                )
+            }
+            onOpen?.let {
+                ActionRow(
+                    BitChordIcons.ChevronRight,
+                    target.type.localizedOpenLabel(),
+                    onClick = it,
+                )
+            }
+            onShare?.let {
+                ActionRow(Icons.Rounded.Share, stringResource(R.string.share), onClick = it)
+            }
+            onTogglePin?.let {
+                ActionRow(
+                    BitChordIcons.Pin,
+                    stringResource(if (isPinned) R.string.unpin else R.string.pin),
+                    onClick = it,
+                )
+            }
+            onToggleSpeedDial?.let {
+                ActionRow(
+                    BitChordIcons.Pin,
+                    stringResource(if (inSpeedDial) R.string.remove_from_speed_dial else R.string.add_to_speed_dial),
+                    onClick = it,
+                )
+            }
+            if (onRename != null) {
+                ActionRow(Icons.Rounded.Edit, stringResource(R.string.rename)) {
+                    if (menu && onRenameInSheet != null) {
+                        onRenameInSheet()
+                    } else {
+                        renaming = true
+                    }
+                }
+            }
+            onReorder?.let {
+                ActionRow(Icons.Rounded.SwapVert, stringResource(R.string.reorder_songs), onClick = it)
+            }
+            onSetCustomCover?.let {
+                ActionRow(Icons.Rounded.AddPhotoAlternate, stringResource(R.string.custom_cover), onClick = it)
+            }
+            // The page's animated backdrop, on or off for this playlist alone.
+            val backdropId = target.browseId?.takeIf {
+                target.type == BrowseType.PLAYLIST && (playlistTakesGeneratedImage(it) || it == "LM")
+            }
+            val backdropsOn by CustomizationSettings.generatePlaylistImages.collectAsStateWithLifecycle()
+            val backdropsOff by CustomizationSettings.playlistBackdropsOff.collectAsStateWithLifecycle()
+            if (backdropId != null && backdropsOn) {
+                val on = CustomizationSettings.playlistBackdropKey(backdropId) !in backdropsOff
+                ActionRow(
+                    Icons.Rounded.AutoAwesome,
+                    stringResource(R.string.playlist_backdrop),
+                    value = stringResource(if (on) R.string.playlist_backdrop_on else R.string.playlist_backdrop_off),
+                ) { CustomizationSettings.setPlaylistBackdrop(backdropId, !on) }
+            }
+            onRemoveCustomCover?.let {
+                ActionRow(Icons.Rounded.HideImage, stringResource(R.string.remove_custom_cover), onClick = it)
+            }
+            onChooseAlbumArt?.let {
+                ActionRow(Icons.Rounded.Image, stringResource(R.string.choose_album_art), onClick = it)
+            }
+            if (onDelete != null) {
+                if (confirmingDelete) {
+                    ActionRow(
+                        icon = Icons.Rounded.DeleteForever,
+                        label = stringResource(R.string.delete_playlist_confirmation, target.title),
+                        tint = MaterialTheme.colorScheme.error,
+                        onClick = onDelete,
+                    )
+                } else {
+                    ActionRow(Icons.Rounded.Delete, stringResource(R.string.delete_playlist)) { confirmingDelete = true }
+                }
+            }
+            if (onDeleteDownload != null) {
+                if (confirmingDeleteDownload) {
+                    ActionRow(
+                        icon = Icons.Rounded.DeleteForever,
+                        label = stringResource(R.string.delete_download_confirmation, target.title),
+                        tint = MaterialTheme.colorScheme.error,
+                        onClick = onDeleteDownload,
+                    )
+                } else {
+                    ActionRow(Icons.Rounded.Delete, stringResource(R.string.delete_download)) {
+                        confirmingDeleteDownload = true
+                    }
+                }
+            }
+            if (!menu) Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Which release the sheet is about: the same row the shelf card was. */
+@Composable
+private fun BrowseSheetHeader(target: BrowseTarget) {
+    val shape = if (target.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(8.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = target.thumbnailUrl.artworkAt(ROW_ART_PX),
+            contentDescription = null,
+            modifier = Modifier
+                .size(52.dp)
+                .clip(shape)
+                .thumbnailBorder(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentScale = com.music.bitchord.ui.components.thumbnailContentScale(),
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = target.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                // A card frequently has no subtitle at all, and the kind of
+                // thing it is beats a blank line under the title. A card of
+                // unknown kind has neither, and gets the track count instead —
+                // which by then is the one thing actually known about it.
+                text = target.subtitle.ifBlank {
+                    target.type.localizedNoun().replaceFirstChar { it.uppercase(Locale.getDefault()) }.ifBlank {
+                        target.songs.size.takeIf { it > 0 }
+                            ?.let { pluralStringResource(R.plurals.song_count_plural, it, it) }
+                            .orEmpty()
+                    }
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * What to call the thing the sheet is about, in a sentence. [BrowseType.OTHER]
+ * is a home card nobody has identified yet — "Open" without a noun is still a
+ * true label for it, and guessing "album" would not be.
+ */
+@Composable
+private fun BrowseType.localizedNoun(): String = when (this) {
+    BrowseType.ALBUM -> stringResource(R.string.album)
+    BrowseType.PLAYLIST -> stringResource(R.string.playlist)
+    BrowseType.ARTIST -> stringResource(R.string.artist)
+    BrowseType.OTHER -> ""
+}
+
+@Composable
+private fun BrowseType.localizedOpenLabel(): String = when (this) {
+    BrowseType.ALBUM -> stringResource(R.string.open_album)
+    BrowseType.ARTIST -> stringResource(R.string.open_artist)
+    BrowseType.PLAYLIST -> stringResource(R.string.open_playlist)
+    BrowseType.OTHER -> stringResource(R.string.open)
+}

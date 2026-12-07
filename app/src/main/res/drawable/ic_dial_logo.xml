@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NiffMusic's mark, used beside the in-app wordmarks. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:antialias="true"
+    android:dither="true"
+    android:gravity="fill"
+    android:src="@drawable/ic_niff_mark" />

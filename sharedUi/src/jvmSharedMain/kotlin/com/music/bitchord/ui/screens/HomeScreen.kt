@@ -1,0 +1,1748 @@
+package com.music.bitchord.ui.screens
+
+import com.music.bitchord.ui.components.contextClick
+import com.music.bitchord.ui.AppUi
+import com.music.bitchord.sharedui.resources.*
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.DrawableResource
+import androidx.compose.foundation.Image
+import androidx.compose.animation.rememberSplineBasedDecay
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import com.music.bitchord.ui.components.longPressMenuClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.lazy.LazyListState
+import com.music.bitchord.ui.components.ShelfRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.core.tween
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cached
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Storage
+import com.music.bitchord.ui.icons.BitChordIcons
+import coil3.compose.AsyncImage
+import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.HEADER_ART_PX
+import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.ShelfLayout
+import com.music.bitchord.data.model.TopPickMood
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.music.bitchord.data.model.TopPick
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.UiState
+import java.util.Locale
+import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.settings.LibraryViewType
+import com.music.bitchord.ui.components.HERO_CARD_RATIO
+import com.music.bitchord.ui.components.MessageState
+import com.music.bitchord.ui.components.HOME_LOGO_RESERVE
+import com.music.bitchord.ui.components.HOME_LOGO_LARGE
+import com.music.bitchord.ui.components.HOME_LOGO_WIDTH
+import com.music.bitchord.ui.components.PAGE_GUTTER
+import com.music.bitchord.ui.components.RowMoreButton
+import com.music.bitchord.ui.components.PlayingAccent
+import com.music.bitchord.ui.components.PullToRefresh
+import com.music.bitchord.ui.components.SHELF_CARD_WIDTH
+import com.music.bitchord.ui.components.SearchPlayingBars
+import com.music.bitchord.ui.components.SignInBanner
+import com.music.bitchord.ui.components.feedMoreSkeleton
+import com.music.bitchord.ui.components.feedSkeleton
+import com.music.bitchord.ui.components.recentlyPlayedSkeleton
+import com.music.bitchord.ui.components.speedDialSkeleton
+import com.music.bitchord.ui.components.heroCardWidth
+import com.music.bitchord.ui.components.thumbnailBorder
+import com.music.bitchord.ui.components.trackColumnWidth
+import com.music.bitchord.ui.player.MeshGradientBackground
+import com.music.bitchord.ui.player.MeshPalette
+
+/** How far the Listen now heading and feed sit above the shared top inset. */
+private val HOME_TITLE_LIFT = 28.dp
+
+/** Between a row held under the top bar and the feed that rests below it. */
+private val HELD_ROW_GAP = 8.dp
+
+private const val RECENTS_TITLE = "Recents"
+private const val RECENT_TRACKS_PER_COLUMN = 4
+
+private fun ShelfItem.matchesCurrentlyPlaying(song: Song?): Boolean {
+    song ?: return false
+    if (videoId == null) return false
+    return videoId == song.videoId || (title == song.title && subtitle == song.artist)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    state: UiState<List<HomeShelf>>,
+    listState: LazyListState,
+    /** The tapped item and the recommendation shelf it came from. */
+    onItemClick: (ShelfItem, String) -> Unit,
+    onRetry: () -> Unit,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    pullState: PullToRefreshState,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues,
+    /** The page's heading, or null for none — the desktop's pages carry no heading. */
+    title: String?,
+    signedIn: Boolean = true,
+    onSignIn: (() -> Unit)? = null,
+    /**
+     * Holding a card rather than tapping it. Every card on the feed answers,
+     * whichever kind it is: the caller reads the item the same way it does for
+     * a tap, so a track card opens the track menu and a card that points at a
+     * collection opens the album / playlist one.
+     */
+    onItemLongPress: ((ShelfItem) -> Unit)? = null,
+    /**
+     * Holding a tile on one of the dials: the dial's own menu, which can also
+     * take the tile off the dial. The flag is true on the artists' dial.
+     * Falls back to [onItemLongPress] when not given.
+     */
+    onDialItemLongPress: ((ShelfItem, Boolean) -> Unit)? = null,
+    // Explore doesn't page — only Home has a continuation worth following.
+    onLoadMore: (() -> Unit)? = null,
+    loadingMore: Boolean = false,
+    recentlyPlayedLoading: Boolean = false,
+    /**
+     * Whether the feed's first shelf gets the big full-bleed cards. The phone
+     * leads with them; on a window as wide as a desktop's they are posters, so
+     * there every shelf is the ordinary row.
+     */
+    leadHero: Boolean = true,
+    currentSong: Song? = null,
+    isPlaying: Boolean = false,
+    /** Ids (video or browse) pinned to the speed dial, marked on its tiles. */
+    speedDialPinned: Set<String> = emptySet(),
+    /** Holding the speed dial's heading, to rearrange its pins. */
+    onSpeedDialHeaderLongPress: (() -> Unit)? = null,
+    /** Rows of three tiles per speed dial page. */
+    speedDialRows: Int = 4,
+    /** The pinned tiles in their new order, after one is dragged. */
+    onSpeedDialReorder: ((List<ShelfItem>) -> Unit)? = null,
+    /** Ids pinned to the artists' dial (Home's second page, when it has one). */
+    artistDialPinned: Set<String> = emptySet(),
+    /** The artists' dial's pins in their new order, after one is dragged. */
+    onArtistDialReorder: ((List<ShelfItem>) -> Unit)? = null,
+    /** "I'm Feeling Lucky"'s die on the speed dial, or null for none. */
+    speedDialLucky: SpeedDialLucky? = null,
+    /** Whether dial tiles show their titles by default. */
+    dialLabels: Boolean = true,
+    /** Dial tiles (by video or browse id) that go against [dialLabels]. */
+    dialLabelOverrides: Set<String> = emptySet(),
+    /** Whether pinned dial tiles carry the pin badge. */
+    dialPinIcon: Boolean = true,
+    /** The history tile that ends each dial: the speed dial's songs, the artists' dial's artists. */
+    onSpeedDialHistory: (() -> Unit)? = null,
+    onArtistDialHistory: (() -> Unit)? = null,
+    dialHistoryLabel: String = "",
+    /** Speed dial tiles (by video or browse id) tagged as new releases, and the tag's words. */
+    speedDialNewReleases: Set<String> = emptySet(),
+    newReleaseLabel: String = "",
+    /**
+     * Whether the speed dial, when it leads Home, has the Mixes Dial to its
+     * left, and that page's tiles: null while they are dealt, empty for none
+     * (which shows [mixesDialEmptyLabel]).
+     */
+    mixesDialOn: Boolean = false,
+    mixesDial: List<ShelfItem>? = null,
+    mixesDialEmptyLabel: String = "",
+    /** Mixes Dial tiles (by browse id) that show their name: the community's playlists, whose art doesn't carry it. */
+    mixesDialNamed: Set<String> = emptySet(),
+    /**
+     * The saved section layout, for the loading placeholders: whether the speed
+     * dial leads Home, and whether Recents is shown at all.
+     */
+    skeletonSpeedDialFirst: Boolean = false,
+    skeletonShowRecents: Boolean = true,
+    /**
+     * Called once the list is first scrolled past the top, or straight away when
+     * the speed dial doesn't lead: the sections under the dial are only fetched
+     * from then on.
+     */
+    onSectionsRevealed: (() -> Unit)? = null,
+    /**
+     * The "Top Picks for You" row under the dials: null while it hasn't been
+     * built yet, empty when there is nothing to pick from. The row is only
+     * drawn by a caller that can act on it, i.e. passes [onTopPickClick].
+     */
+    topPicks: List<TopPick>? = null,
+    /** The row's heading, for a page whose row is not Home's own: null is "Top Picks for You". */
+    topPicksTitle: String? = null,
+    topPicksLoading: Boolean = false,
+    /** The signed-in account's name, for the personal station's "Name's Station". */
+    listenerName: String? = null,
+    onTopPickClick: ((TopPick, String) -> Unit)? = null,
+    onTopPickLongPress: ((TopPick) -> Unit)? = null,
+    /** Whether the Top Picks artwork may animate — see [LocalArtworkMotion]. */
+    artworkMotion: Boolean = true,
+    /**
+     * Plays a mood's station from the Find Your Mood row. The row is only
+     * shown by a caller that passes this.
+     */
+    onMoodClick: ((TopPickMood, String) -> Unit)? = null,
+    /**
+     * Drawn in the mark's row at the top of the list, to the right of the
+     * mark (which the caller draws over the list): Home's category chips.
+     * It scrolls away with the list, as the dials do.
+     */
+    logoRowContent: (@Composable () -> Unit)? = null,
+    /**
+     * Room in px that something held under the top bar takes over the feed
+     * (Home's category chips, once the list is scrolled past the dials), or 0.
+     * The feed comes to rest below it after the dials. Read when a fling
+     * settles.
+     */
+    feedHeldRoomPx: () -> Int = { 0 },
+) {
+    val recentsViewType by AppUi.host.homeRecentsViewType.collectAsStateWithLifecycle()
+    var showAllMoods by remember { mutableStateOf(false) }
+
+    PullToRefresh(
+        refreshing = refreshing,
+        onRefresh = onRefresh,
+        state = pullState,
+        modifier = modifier,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        // What the speed dial may take of the screen when it leads Home: down to
+        // just above the miniplayer and the chevron under it, so the whole grid
+        // is in view. Measured from the list's own top, past the mark's reserved
+        // row. The bottom is always measured as if the miniplayer were showing,
+        // and the sign-in banner is kept below the dial, so nothing that turns
+        // up while the app starts can resize the grid.
+        val dialTop = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp) +
+            (if (title != null) HOME_LOGO_RESERVE else 0.dp)
+        val dialMaxHeight: Dp? = if (title != null) {
+            (
+                maxHeight - dialTop - DIAL_CHEVRON_ROOM -
+                    (maxOf(contentPadding.calculateBottomPadding(), DIAL_BOTTOM_RESERVE) - DIAL_BOTTOM_TRIM)
+                ).coerceAtLeast(0.dp)
+        } else {
+            null
+        }
+        // The dial's whole first screen: from its top to the foot of the list's
+        // viewport, so nothing below it is part of Home's first frame. The row
+        // under it is made after that frame, ahead of the first scroll, where
+        // the caller's list state asks for it.
+        val dialPageHeight: Dp? = if (title != null) (maxHeight - dialTop).coerceAtLeast(0.dp) else null
+        // The artists' dial below it: a copy of the speed dial's page, resting
+        // in the same place under the logo, so turning to it changes the
+        // tiles and the title and nothing else.
+        val artistPageHeight: Dp? = dialPageHeight
+        val artistMaxHeight: Dp? = dialMaxHeight
+        val holdSpeedDial = state is UiState.Success && recentlyPlayedLoading && skeletonSpeedDialFirst
+        val dialLeads = title != null && when (state) {
+            is UiState.Success -> holdSpeedDial || state.data.firstOrNull()?.title == SPEED_DIAL_SHELF_TITLE
+            is UiState.Loading -> skeletonSpeedDialFirst
+            else -> false
+        }
+        val showBanner = !signedIn && onSignIn != null
+        val bannerItem: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+            if (showBanner && onSignIn != null) {
+                item(key = "home-sign-in") {
+                    SignInBanner(onSignIn = onSignIn, modifier = Modifier.padding(bottom = 8.dp))
+                }
+            }
+        }
+        // Top Picks sits straight under the dials, before the feed's own rows.
+        // Its loops hold still while Home scrolls, and its pictures wait for
+        // the feed — see LocalArtworkScrolling and LocalArtworkImages.
+        val feedReady = state !is UiState.Loading
+        val topPicksItem: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+            if (onTopPickClick != null) {
+                when {
+                    !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
+                        // A row can be made ahead of the scroll, or kept behind
+                        // it, with no place on the screen. Its clips wait for
+                        // one: a clip is a player and a decoder.
+                        val inView by remember(listState) {
+                            derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == "top-picks" } }
+                        }
+                        CompositionLocalProvider(
+                            LocalArtworkMotion provides (artworkMotion && feedReady && inView),
+                            LocalArtworkImages provides feedReady,
+                        ) {
+                            PausedWhileScrolling(listState) {
+                                TopPicksShelf(
+                                    picks = topPicks,
+                                    listenerName = listenerName,
+                                    onClick = onTopPickClick,
+                                    onLongPress = onTopPickLongPress,
+                                    title = topPicksTitle,
+                                )
+                            }
+                        }
+                    }
+                    topPicks == null && topPicksLoading -> topPicksSkeleton()
+                }
+            }
+        }
+        // Find Your Mood, a few rows down the feed — see [itemsIndexedShelves].
+        val moodsItem: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? =
+            if (onMoodClick != null) {
+                {
+                    item(key = "find-your-mood") {
+                        FindYourMoodShelf(onClick = onMoodClick, onShowAll = { showAllMoods = true })
+                    }
+                }
+            } else {
+                null
+            }
+        val density = LocalDensity.current
+        val artistPageShown by rememberUpdatedState(
+            (state as? UiState.Success)?.data?.getOrNull(1)?.title == ARTIST_DIAL_SHELF_TITLE,
+        )
+        // Home's flings go by each frame's own time: see EvenFling.kt.
+        val decay = rememberSplineBasedDecay<Float>()
+        val evenFling = remember(decay) { EvenFling(decay) }
+        FrameBeatWhileScrolling(listState)
+        val heldRoom by rememberUpdatedState(feedHeldRoomPx)
+        val dialFling = remember(listState, decay, density) {
+            DialPageFling(
+                listState = listState,
+                decay = decay,
+                restOffsetPx = { with(density) { HOME_LOGO_RESERVE.roundToPx() } },
+                // Below the held chip row when there is one, with a small gap,
+                // so the chips never sit on the feed's first heading.
+                nextOffsetPx = {
+                    val held = heldRoom()
+                    with(density) {
+                        HOME_TITLE_LIFT.roundToPx() + if (held > 0) held + HELD_ROW_GAP.roundToPx() else 0
+                    }
+                },
+                artistPageFollows = { artistPageShown },
+            )
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            flingBehavior = if (dialLeads) dialFling else evenFling,
+            // The heading sits higher than the other tabs' first row: pull the
+            // whole feed up by [HOME_TITLE_LIFT] with it.
+            contentPadding = if (title != null) {
+                PaddingValues(
+                    top = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp),
+                    bottom = contentPadding.calculateBottomPadding(),
+                )
+            } else {
+                contentPadding
+            },
+        ) {
+            if (title != null) {
+                // The mark itself is drawn above the top bar, by the caller; this
+                // is only the room it leaves in the list.
+                item(key = "home-logo-space") {
+                    if (logoRowContent == null) {
+                        Spacer(Modifier.height(HOME_LOGO_RESERVE))
+                    } else {
+                        // Beside the mark at rest: it sits HOME_TITLE_LIFT less
+                        // 20dp below the list's top, HOME_LOGO_LARGE high.
+                        val above = HOME_TITLE_LIFT - 20.dp
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(HOME_LOGO_RESERVE)
+                                .padding(
+                                    top = above,
+                                    bottom = HOME_LOGO_RESERVE - HOME_LOGO_LARGE - above,
+                                    start = PAGE_GUTTER + HOME_LOGO_WIDTH + 14.dp,
+                                ),
+                            // The chips' foot on the mark's.
+                            contentAlignment = Alignment.BottomStart,
+                        ) {
+                            logoRowContent()
+                        }
+                    }
+                }
+            }
+            // Under the dial when it leads, so it never pushes the dial about.
+            if (!dialLeads) bannerItem()
+            when (state) {
+                is UiState.Loading -> {
+                    if (skeletonSpeedDialFirst) {
+                        speedDialSkeleton(speedDialRows, dialMaxHeight, dialPageHeight)
+                        bannerItem()
+                    }
+                    if (recentlyPlayedLoading && skeletonShowRecents) {
+                        recentlyPlayedSkeleton(listLayout = recentsViewType == LibraryViewType.LIST)
+                        // Recents owns the leading layout while its request is
+                        // pending, so the feed behind it starts with ordinary
+                        // shelf placeholders rather than another hero card.
+                        feedSkeleton(firstIsHero = false)
+                    } else {
+                        feedSkeleton(firstIsHero = leadHero && !skeletonSpeedDialFirst)
+                    }
+                }
+                is UiState.Error -> item {
+                    MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+                }
+                is UiState.Success -> {
+                    // The speed dial is built partly from Recently played, so
+                    // until that arrives its placeholder holds the top spot,
+                    // rather than swapping to the Recents one and back.
+                    if (holdSpeedDial) {
+                        speedDialSkeleton(speedDialRows, dialMaxHeight, dialPageHeight)
+                        bannerItem()
+                    } else if (recentlyPlayedLoading && skeletonShowRecents) {
+                        recentlyPlayedSkeleton(listLayout = recentsViewType == LibraryViewType.LIST)
+                    }
+                    // The loading skeleton already owns the hero slot. Until
+                    // Recently Played lands, every real shelf must retain its
+                    // compact-card layout instead of briefly becoming a hero.
+                    itemsIndexedShelves(
+                        shelves = if (holdSpeedDial) {
+                            state.data.filterNot { it.title == SPEED_DIAL_SHELF_TITLE }
+                        } else {
+                            state.data
+                        },
+                        onItemClick = onItemClick,
+                        onItemLongPress = onItemLongPress,
+                        onDialItemLongPress = onDialItemLongPress,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                        firstIsHero = leadHero && !recentlyPlayedLoading,
+                        speedDialPinned = speedDialPinned,
+                        onSpeedDialHeaderLongPress = onSpeedDialHeaderLongPress,
+                        speedDialRows = speedDialRows,
+                        speedDialMaxHeight = dialMaxHeight,
+                        speedDialPageHeight = dialPageHeight,
+                        artistDialMaxHeight = artistMaxHeight,
+                        artistDialPageHeight = artistPageHeight,
+                        artistDialPinned = artistDialPinned,
+                        onArtistDialReorder = onArtistDialReorder,
+                        speedDialLucky = speedDialLucky,
+                        dialLabels = dialLabels,
+                        dialLabelOverrides = dialLabelOverrides,
+                        dialPinIcon = dialPinIcon,
+                        onSpeedDialHistory = onSpeedDialHistory,
+                        onArtistDialHistory = onArtistDialHistory,
+                        dialHistoryLabel = dialHistoryLabel,
+                        speedDialNewReleases = speedDialNewReleases,
+                        newReleaseLabel = newReleaseLabel,
+                        mixesDialOn = mixesDialOn,
+                        mixesDial = mixesDial,
+                        mixesDialEmptyLabel = mixesDialEmptyLabel,
+                        mixesDialNamed = mixesDialNamed,
+                        afterLead = {
+                            if (dialLeads && !holdSpeedDial) bannerItem()
+                            topPicksItem()
+                        },
+                        moodsItem = moodsItem,
+                        onSpeedDialReorder = onSpeedDialReorder,
+                        recentsViewType = recentsViewType,
+                        onRecentsViewTypeToggle = {
+                            AppUi.host.setHomeRecentsViewType(
+                                if (recentsViewType == LibraryViewType.LIST) {
+                                    LibraryViewType.GRID
+                                } else {
+                                    LibraryViewType.LIST
+                                },
+                            )
+                        },
+                    )
+                    if (loadingMore) feedMoreSkeleton()
+                }
+            }
+        }
+        }
+    }
+
+    if (showAllMoods && onMoodClick != null) {
+        // Find Your Mood's Show all: every mood and activity, in a sheet over
+        // Home rather than a page of its own, so closing it leaves Home where
+        // it was.
+        // The app's own sheet, in its style, as every menu is.
+        AppUi.host.MenuSheet(onDismissRequest = { showAllMoods = false }) {
+            Text(
+                text = stringResource(Res.string.find_your_mood),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+            )
+            MoodGridPage(
+                gridState = rememberLazyGridState(),
+                onClick = { mood, label ->
+                    showAllMoods = false
+                    onMoodClick(mood, label)
+                },
+                contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
+            )
+        }
+    }
+
+    if (onSectionsRevealed != null) {
+        val reveal by rememberUpdatedState(onSectionsRevealed)
+        val dialFirst = title != null && (
+            state is UiState.Loading ||
+                (state is UiState.Success && state.data.firstOrNull()?.title == SPEED_DIAL_SHELF_TITLE)
+            )
+        LaunchedEffect(listState, dialFirst) {
+            if (dialFirst) {
+                snapshotFlow { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+                    .first { it }
+            }
+            reveal()
+        }
+    }
+
+    if (onLoadMore != null && state is UiState.Success) {
+        val loadMore by rememberUpdatedState(onLoadMore)
+        // Re-checked on every layout change, rather than on the rising edge of
+        // "the tail is in view". A page that appends only a shelf or two leaves
+        // the list still near its end, so an edge-triggered effect would never
+        // fire a second time: the feed dead-ended at the bottom with no
+        // skeleton and no request in flight to explain it. Restarting on
+        // [loadingMore] re-checks the moment a page settles, so the next one is
+        // asked for while the tail is still on screen to show it loading.
+        LaunchedEffect(listState, loadingMore) {
+            snapshotFlow {
+                val layout = listState.layoutInfo
+                (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) to layout.totalItemsCount
+            }.collect { (lastVisible, total) ->
+                if (!loadingMore && total > 0 && lastVisible >= total - 3) loadMore()
+            }
+        }
+    }
+}
+
+/**
+ * Recents mirrors the artist page's top-tracks pager. Any other lead shelf keeps
+ * Apple's full-bleed treatment, while the remaining shelves use square cards.
+ */
+private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
+    shelves: List<HomeShelf>,
+    onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    onDialItemLongPress: ((ShelfItem, Boolean) -> Unit)? = null,
+    currentSong: Song?,
+    isPlaying: Boolean,
+    firstIsHero: Boolean = true,
+    speedDialPinned: Set<String> = emptySet(),
+    onSpeedDialHeaderLongPress: (() -> Unit)? = null,
+    speedDialRows: Int = 4,
+    speedDialMaxHeight: Dp? = null,
+    /** The dial's whole first screen, when it leads Home. */
+    speedDialPageHeight: Dp? = null,
+    artistDialMaxHeight: Dp? = null,
+    artistDialPageHeight: Dp? = null,
+    artistDialPinned: Set<String> = emptySet(),
+    onArtistDialReorder: ((List<ShelfItem>) -> Unit)? = null,
+    speedDialLucky: SpeedDialLucky? = null,
+    dialLabels: Boolean = true,
+    dialLabelOverrides: Set<String> = emptySet(),
+    dialPinIcon: Boolean = true,
+    onSpeedDialHistory: (() -> Unit)? = null,
+    onArtistDialHistory: (() -> Unit)? = null,
+    dialHistoryLabel: String = "",
+    speedDialNewReleases: Set<String> = emptySet(),
+    newReleaseLabel: String = "",
+    mixesDialOn: Boolean = false,
+    mixesDial: List<ShelfItem>? = null,
+    mixesDialEmptyLabel: String = "",
+    mixesDialNamed: Set<String> = emptySet(),
+    /** Items to put straight after the lead page (or pages: the dials). */
+    afterLead: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? = null,
+    /**
+     * Find Your Mood: after Recents, as official BitChord has it, or a few
+     * shelves into the feed when Recents is hidden.
+     */
+    moodsItem: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? = null,
+    onSpeedDialReorder: ((List<ShelfItem>) -> Unit)? = null,
+    recentsViewType: LibraryViewType,
+    onRecentsViewTypeToggle: () -> Unit,
+) {
+    // The dials lead together; anything put after the lead goes after both.
+    // With both dials switched off there is no lead at all, so Top Picks still
+    // opens the feed rather than falling in under whichever shelf is first
+    // (Recents), and the order reads the same as it does under the dials.
+    val leadCount = homeLeadCount(shelves.map { it.title })
+    // Keyed by title, not position: a shelf that lands above others (a section
+    // ranked higher in Settings, the artists' dial turning up) would otherwise
+    // give every shelf under it a new key, and each would fade out and back in.
+    val seen = HashMap<String, Int>()
+    val recentsIndex = shelves.indexOfFirst { it.title.equals(RECENTS_TITLE, ignoreCase = true) }
+    // The shelf Find Your Mood goes in front of: the one after Recents, never
+    // above the dials or the row that follows them, and at the end when the
+    // feed is shorter than that.
+    val moodsBefore = maxOf(
+        if (recentsIndex >= 0) recentsIndex + 1 else leadCount + MOODS_FEED_OFFSET,
+        leadCount,
+    ).coerceAtMost(shelves.size)
+    shelves.forEachIndexed { index, shelf ->
+        if (index == leadCount) afterLead?.invoke(this)
+        if (index == moodsBefore) moodsItem?.invoke(this)
+        val repeat = seen.getOrElse(shelf.title) { 0 }
+        seen[shelf.title] = repeat + 1
+        item(key = homeShelfKey(shelf.title) + if (repeat > 0) "#$repeat" else "") {
+            // Shelves that arrive after the page is up fade in rather than pop.
+            // Not the speed dial: it takes the place of its placeholder page,
+            // which goes at once, so a fade from nothing left a moment with
+            // neither on screen. Its tiles have their own entrance, and in a
+            // sweep their placeholders stay under them until each is in.
+            val fadeIn = if (shelf.title == SPEED_DIAL_SHELF_TITLE) null else tween<Float>(SHELF_FADE_MS)
+            Box(Modifier.animateItem(fadeInSpec = fadeIn, fadeOutSpec = tween(SHELF_FADE_MS / 2))) {
+                val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
+                if (shelf.title == ARTIST_DIAL_SHELF_TITLE) {
+                    SpeedDialShelf(
+                        shelf = shelf,
+                        pinnedIds = artistDialPinned,
+                        rows = speedDialRows,
+                        maxShelfHeight = artistDialMaxHeight,
+                        pageHeight = artistDialPageHeight,
+                        onItemClick = openItem,
+                        onItemLongPress = onDialItemLongPress?.let { menu -> { item: ShelfItem -> menu(item, true) } }
+                            ?: onItemLongPress,
+                        onReorder = onArtistDialReorder,
+                        currentSong = null,
+                        isPlaying = false,
+                        showLabels = dialLabels,
+                        labelOverrides = dialLabelOverrides,
+                        showPinIcon = dialPinIcon,
+                        onHistory = onArtistDialHistory,
+                        historyLabel = dialHistoryLabel,
+                    )
+                } else if (shelf.title == SPEED_DIAL_SHELF_TITLE) {
+                    val speedDial: @Composable () -> Unit = {
+                        SpeedDialShelf(
+                            shelf = shelf,
+                            pinnedIds = speedDialPinned,
+                            rows = speedDialRows,
+                            // Only worth fitting when it is what Home opens on.
+                            maxShelfHeight = if (index == 0) speedDialMaxHeight else null,
+                            pageHeight = if (index == 0) speedDialPageHeight else null,
+                            onItemClick = openItem,
+                            onItemLongPress = onDialItemLongPress?.let { menu -> { item: ShelfItem -> menu(item, false) } }
+                                ?: onItemLongPress,
+                            onReorder = onSpeedDialReorder,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            lucky = speedDialLucky,
+                            showLabels = dialLabels,
+                            labelOverrides = dialLabelOverrides,
+                            showPinIcon = dialPinIcon,
+                            onHistory = onSpeedDialHistory,
+                            historyLabel = dialHistoryLabel,
+                            newReleaseIds = speedDialNewReleases,
+                            newReleaseLabel = newReleaseLabel,
+                        )
+                    }
+                    // The Mixes Dial only goes beside the dial Home opens on.
+                    if (index == 0 && mixesDialOn) {
+                        MixesDialPager(
+                            mixes = mixesDial,
+                            rows = speedDialRows,
+                            maxShelfHeight = speedDialMaxHeight,
+                            pageHeight = speedDialPageHeight,
+                            emptyLabel = mixesDialEmptyLabel,
+                            mixesPage = { mixes ->
+                                SpeedDialShelf(
+                                    shelf = mixes,
+                                    pinnedIds = emptySet(),
+                                    rows = speedDialRows,
+                                    maxShelfHeight = speedDialMaxHeight,
+                                    pageHeight = speedDialPageHeight,
+                                    onItemClick = openItem,
+                                    onItemLongPress = onDialItemLongPress
+                                        ?.let { menu -> { item: ShelfItem -> menu(item, false) } }
+                                        ?: onItemLongPress,
+                                    onReorder = null,
+                                    currentSong = currentSong,
+                                    isPlaying = isPlaying,
+                                    // A mix's art already carries its name;
+                                    // a community playlist's does not.
+                                    showLabels = false,
+                                    labelOverrides = mixesDialNamed,
+                                    showPinIcon = false,
+                                    sourceTags = true,
+                                )
+                            },
+                            speedDial = speedDial,
+                        )
+                    } else {
+                        speedDial()
+                    }
+                } else if (shelf.title.equals(RECENTS_TITLE, ignoreCase = true)) {
+                    RecentShelf(
+                        shelf = shelf,
+                        onItemClick = openItem,
+                        onItemLongPress = onItemLongPress,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                        viewType = recentsViewType,
+                        onViewTypeToggle = onRecentsViewTypeToggle,
+                    )
+                } else if (index == 0 && firstIsHero) {
+                    HeroShelf(
+                        shelf = shelf,
+                        onItemClick = openItem,
+                        onItemLongPress = onItemLongPress,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                    )
+                } else if (shelf.layout == ShelfLayout.LIST) {
+                    // Listen again, Top songs, Trending: rows four to a
+                    // column, paging sideways, as official BitChord has them.
+                    ListShelf(
+                        shelf = shelf,
+                        onItemClick = openItem,
+                        onItemLongPress = onItemLongPress,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                    )
+                } else if (shelf.layout == ShelfLayout.VIDEO) {
+                    VideoShelf(
+                        shelf = shelf,
+                        onItemClick = openItem,
+                        onItemLongPress = onItemLongPress,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                    )
+                } else {
+                    Shelf(
+                        shelf = shelf,
+                        onItemClick = openItem,
+                        onItemLongPress = onItemLongPress,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                    )
+                }
+            }
+        }
+    }
+    if (shelves.size == leadCount) afterLead?.invoke(this)
+    if (moodsBefore == shelves.size && shelves.size >= leadCount) moodsItem?.invoke(this)
+}
+
+/**
+ * The page a tap on this opens, by its key, for the launch out of its artwork:
+ * null for a track or a video, which play where they are, and for the
+ * device's own folders, whose cards are drawn rather than pictured.
+ */
+internal fun ShelfItem.launchKey(): String? = cardLaunchKey(browseId, videoId)
+
+/**
+ * How many of Home's first shelves are dials: the speed dial, the artists'
+ * dial, both or neither. What Home puts "after the lead" goes after these.
+ */
+internal fun homeLeadCount(titles: List<String>): Int =
+    titles.takeWhile { it == SPEED_DIAL_SHELF_TITLE || it == ARTIST_DIAL_SHELF_TITLE }.size.coerceAtMost(2)
+
+/** How many feed shelves Find Your Mood sits under when there is no Recents to follow. */
+private const val MOODS_FEED_OFFSET = 2
+
+/**
+ * A shelf YouTube lists as rows (Listen again, Top songs, Trending): four rows
+ * to a column, the columns paging sideways with the next one peeking in, the
+ * way Recents lays out. A music video keeps its own 16:9 still.
+ */
+@Composable
+private fun ListShelf(
+    shelf: HomeShelf,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    currentSong: Song?,
+    isPlaying: Boolean,
+) {
+    Column(Modifier.padding(bottom = 26.dp)) {
+        SectionHeader(shelf.title, shelf.subtitle)
+        BoxWithConstraints {
+            val columnWidth = trackColumnWidth(maxWidth)
+            // Kept between recompositions: the row recomposes whenever the
+            // playing song changes, and the columns are the same lists.
+            val columns = remember(shelf.items) { shelf.items.chunked(RECENT_TRACKS_PER_COLUMN) }
+            ShelfRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(columns) { column ->
+                    Column(Modifier.width(columnWidth)) {
+                        column.forEach { item ->
+                            val current = item.matchesCurrentlyPlaying(currentSong)
+                            CompactTrackRow(
+                                title = item.title,
+                                subtitle = localizeCardSubtitle(item.subtitle),
+                                thumbnailUrl = item.thumbnailUrl,
+                                onClick = { onItemClick(item) },
+                                onLongPress = onItemLongPress?.let { { it(item) } },
+                                isCurrent = current,
+                                isPlaying = current && isPlaying,
+                                isVideo = item.isVideo,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A shelf of music videos: wide 16:9 cards, most of the screen across with
+ * the next one peeking in, as official BitChord's New music videos.
+ */
+@Composable
+private fun VideoShelf(
+    shelf: HomeShelf,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    currentSong: Song?,
+    isPlaying: Boolean,
+) {
+    Column(Modifier.padding(bottom = 26.dp)) {
+        SectionHeader(shelf.title, shelf.subtitle)
+        BoxWithConstraints {
+            val cardWidth = heroCardWidth(maxWidth)
+            ShelfRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(shelf.items) { item ->
+                    val current = item.matchesCurrentlyPlaying(currentSong)
+                    VideoShelfCard(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onLongPress = onItemLongPress?.let { { it(item) } },
+                        modifier = Modifier.width(cardWidth),
+                        isCurrent = current,
+                        isPlaying = current && isPlaying,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The same four-rows-per-page treatment used by an artist's Top songs. */
+@Composable
+private fun RecentShelf(
+    shelf: HomeShelf,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    currentSong: Song?,
+    isPlaying: Boolean,
+    viewType: LibraryViewType,
+    onViewTypeToggle: () -> Unit,
+) {
+    Column(Modifier.padding(bottom = 26.dp)) {
+        RecentSectionHeader(
+            title = shelf.title,
+            subtitle = shelf.subtitle,
+            viewType = viewType,
+            onViewTypeToggle = onViewTypeToggle,
+        )
+        if (viewType == LibraryViewType.LIST) {
+            BoxWithConstraints {
+                val columnWidth = trackColumnWidth(maxWidth)
+                val columns = remember(shelf.items) { shelf.items.chunked(RECENT_TRACKS_PER_COLUMN) }
+                ShelfRow(
+                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(columns) { column ->
+                        Column(Modifier.width(columnWidth)) {
+                            column.forEach { item ->
+                                RecentTrackRow(
+                                    item = item,
+                                    onClick = { onItemClick(item) },
+                                    onLongPress = onItemLongPress?.let { { it(item) } },
+                                    isCurrent = item.matchesCurrentlyPlaying(currentSong),
+                                    isPlaying = item.matchesCurrentlyPlaying(currentSong) && isPlaying,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            BoxWithConstraints {
+                val cardWidth = heroCardWidth(maxWidth)
+                LaunchShelfRow(
+                    title = shelf.title,
+                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    items(shelf.items) { item ->
+                        HeroCard(
+                            item = item,
+                            onClick = { onItemClick(item) },
+                            onLongPress = onItemLongPress?.let { { it(item) } },
+                            modifier = Modifier.width(cardWidth),
+                            isCurrent = item.matchesCurrentlyPlaying(currentSong),
+                            isPlaying = item.matchesCurrentlyPlaying(currentSong) && isPlaying,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentSectionHeader(
+    title: String,
+    subtitle: String,
+    viewType: LibraryViewType,
+    onViewTypeToggle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onViewTypeToggle),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (viewType == LibraryViewType.LIST) {
+                    BitChordIcons.GridView
+                } else {
+                    BitChordIcons.ListView
+                },
+                contentDescription = stringResource(
+                    if (viewType == LibraryViewType.LIST) {
+                        Res.string.switch_to_grid_view
+                    } else {
+                        Res.string.switch_to_list_view
+                    },
+                ),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecentTrackRow(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)?,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+) {
+    CompactTrackRow(
+        title = item.title,
+        subtitle = item.subtitle,
+        thumbnailUrl = item.thumbnailUrl,
+        onClick = onClick,
+        onLongPress = onLongPress,
+        isCurrent = isCurrent,
+        isPlaying = isPlaying,
+    )
+}
+
+/**
+ * One row of Recents' four-to-a-column pager. Public so the desktop artist page
+ * can list its top songs the same way.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun CompactTrackRow(
+    title: String,
+    subtitle: String,
+    thumbnailUrl: String?,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)?,
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
+    /** A music video: its still drawn at 16:9, as wide as it is, not cropped square. */
+    isVideo: Boolean = false,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val artWidth = if (isVideo) 48.dp * VIDEO_ASPECT else 48.dp
+        Box(Modifier.size(width = artWidth, height = 48.dp)) {
+            AsyncImage(
+                // Video stills aren't resizable googleusercontent art.
+                model = if (isVideo) thumbnailUrl else thumbnailUrl.artworkAt(ROW_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(width = artWidth, height = 48.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .thumbnailBorder(RoundedCornerShape(7.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (onLongPress != null) {
+            RowMoreButton(onClick = onLongPress)
+        }
+    }
+}
+
+/** How long a shelf takes to fade in when it arrives. */
+internal const val SHELF_FADE_MS = 300
+
+/** The list's bottom padding with the miniplayer showing, which the dial always leaves room for. */
+private val DIAL_BOTTOM_RESERVE = 210.dp
+
+/** The part of the list's bottom padding that is margin, not miniplayer. */
+private val DIAL_BOTTOM_TRIM = 40.dp
+
+/** Room under the page dots for the chevron that says there is more below. */
+private val DIAL_CHEVRON_ROOM = 12.dp
+
+/**
+ * Shared by the home feed, Explore and Library so headings line up across tabs.
+ *
+ * [onShowAll] is only ever set on Library, whose rows stop at five cards
+ * rather than running the shelf's whole length — see [LibraryGridShelf].
+ * Home and Explore never pass it, so their heading is unchanged.
+ */
+@Composable
+internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)? = null) {
+    val displayTitle = localizeShelfTitle(title)
+    val displaySubtitle = localizeShelfSubtitle(subtitle)
+    Row(
+        modifier = Modifier
+            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = displayTitle,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (displaySubtitle.isNotBlank()) {
+                Text(
+                    text = displaySubtitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (onShowAll != null) {
+            Text(
+                text = stringResource(Res.string.show_all),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable(onClick = onShowAll)
+                    .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+            )
+        }
+    }
+}
+@Composable
+internal fun localizeShelfTitle(title: String): String {
+    val trimmed = title.trim()
+    return when {
+        trimmed.equals("Recents", ignoreCase = true) ||
+            trimmed.equals("Recently played", ignoreCase = true) ||
+            trimmed.equals("Gần đây", ignoreCase = true) ||
+            trimmed.equals("最近", ignoreCase = true) ->
+            stringResource(Res.string.shelf_recents)
+        trimmed.equals("Playlists", ignoreCase = true) ||
+            trimmed.equals("Danh sách phát", ignoreCase = true) ||
+            trimmed.equals("再生リスト", ignoreCase = true) ->
+            stringResource(Res.string.playlists)
+        trimmed.equals("Albums", ignoreCase = true) ||
+            trimmed.equals("Album", ignoreCase = true) ||
+            trimmed.equals("アルバム", ignoreCase = true) ->
+            stringResource(Res.string.albums)
+        trimmed.equals("Artists", ignoreCase = true) ||
+            trimmed.equals("Nghệ sĩ", ignoreCase = true) ||
+            trimmed.equals("アーティスト", ignoreCase = true) ->
+            stringResource(Res.string.artists)
+        trimmed.equals("Subscriptions", ignoreCase = true) ||
+            trimmed.equals("Đã đăng ký", ignoreCase = true) ||
+            trimmed.equals("登録チャンネル", ignoreCase = true) ->
+            stringResource(Res.string.subscriptions)
+        trimmed.equals("Trending community playlists", ignoreCase = true) ||
+            trimmed.equals("Danh sách phát cộng đồng thịnh hành", ignoreCase = true) ||
+            trimmed.equals("Danh sách phát thịnh hành trong cộng đồng người dùng", ignoreCase = true) ||
+            trimmed.equals("急上昇のコミュニティ再生リスト", ignoreCase = true) ->
+            stringResource(Res.string.shelf_trending_community_playlists)
+        trimmed.equals("Featured playlists for you", ignoreCase = true) ||
+            trimmed.equals("Danh sách phát đề xuất cho bạn", ignoreCase = true) ||
+            trimmed.equals("Danh sách phát nổi bật dành cho bạn", ignoreCase = true) ||
+            trimmed.equals("おすすめの再生リスト", ignoreCase = true) ->
+            stringResource(Res.string.shelf_featured_playlists_for_you)
+        trimmed.equals("Quick picks", ignoreCase = true) ||
+            trimmed.equals("Lựa chọn nhanh", ignoreCase = true) ||
+            trimmed.equals("Chọn nhanh đài phát", ignoreCase = true) ||
+            trimmed.equals("クイック ミックス", ignoreCase = true) ->
+            stringResource(Res.string.shelf_quick_picks)
+        trimmed.equals("Listen again", ignoreCase = true) ||
+            trimmed.equals("Nghe lại", ignoreCase = true) ||
+            trimmed.equals("もう一度聴く", ignoreCase = true) ->
+            stringResource(Res.string.shelf_listen_again)
+        trimmed.equals("Mixed for you", ignoreCase = true) ||
+            trimmed.equals("Dành riêng cho bạn", ignoreCase = true) ||
+            trimmed.equals("ミックス", ignoreCase = true) ->
+            stringResource(Res.string.shelf_mixed_for_you)
+        trimmed.startsWith("Similar to", ignoreCase = true) -> {
+            val rest = trimmed.substring(10).trim()
+            stringResource(Res.string.shelf_similar_to, rest)
+        }
+        trimmed.startsWith("Tương tự như", ignoreCase = true) -> {
+            val rest = trimmed.substring(12).trim()
+            stringResource(Res.string.shelf_similar_to, rest)
+        }
+        trimmed.equals("Forgotten favorites", ignoreCase = true) ||
+            trimmed.equals("Giai điệu quen thuộc", ignoreCase = true) ||
+            trimmed.equals("よく聴いたお気に入りの曲", ignoreCase = true) ->
+            stringResource(Res.string.shelf_forgotten_favorites)
+        trimmed.equals("Recommended music videos", ignoreCase = true) ||
+            trimmed.equals("Video âm nhạc đề xuất", ignoreCase = true) ||
+            trimmed.equals("おすすめのミュージック ビデオ", ignoreCase = true) ->
+            stringResource(Res.string.shelf_recommended_music_videos)
+        trimmed.equals("From your library", ignoreCase = true) ||
+            trimmed.equals("Từ thư viện của bạn", ignoreCase = true) ||
+            trimmed.equals("ライブラリから", ignoreCase = true) ->
+            stringResource(Res.string.shelf_from_your_library)
+        trimmed.equals("Charts", ignoreCase = true) ||
+            trimmed.equals("Bảng xếp hạng", ignoreCase = true) ||
+            trimmed.equals("チャート", ignoreCase = true) ->
+            stringResource(Res.string.shelf_charts)
+        trimmed.equals("New releases", ignoreCase = true) ||
+            trimmed.equals("Bản phát hành mới", ignoreCase = true) ||
+            trimmed.equals("最新リリース", ignoreCase = true) ->
+            stringResource(Res.string.shelf_new_releases)
+        trimmed.equals("Top music videos", ignoreCase = true) ||
+            trimmed.equals("Video âm nhạc hàng đầu", ignoreCase = true) ||
+            trimmed.equals("人気のミュージック ビデオ", ignoreCase = true) ->
+            stringResource(Res.string.shelf_top_music_videos)
+        trimmed.equals("For you", ignoreCase = true) ||
+            trimmed.equals("Dành cho bạn", ignoreCase = true) ||
+            trimmed.equals("あなたへのおすすめ", ignoreCase = true) ->
+            stringResource(Res.string.shelf_for_you)
+        trimmed.equals("Hits today", ignoreCase = true) ||
+            trimmed.equals("Today's Hits", ignoreCase = true) ||
+            trimmed.equals("Bản hit hôm nay", ignoreCase = true) ||
+            trimmed.equals("今日のヒット曲", ignoreCase = true) ->
+            stringResource(Res.string.shelf_hits_today)
+        trimmed.equals("Artists on the rise", ignoreCase = true) ||
+            trimmed.equals("Nghệ sĩ đang lên", ignoreCase = true) ->
+            stringResource(Res.string.shelf_artists_on_the_rise)
+        trimmed.equals("Concerts", ignoreCase = true) ||
+            trimmed.equals("Buổi hòa nhạc", ignoreCase = true) ||
+            trimmed.equals("コンサート", ignoreCase = true) ->
+            stringResource(Res.string.shelf_concerts)
+        trimmed.startsWith("Shorts", ignoreCase = true) ||
+            trimmed.equals("Shorts nổi bật", ignoreCase = true) ||
+            trimmed.equals("ショート", ignoreCase = true) ->
+            stringResource(Res.string.shelf_shorts)
+        trimmed.equals("Trending", ignoreCase = true) ||
+            trimmed.equals("Thịnh hành", ignoreCase = true) ||
+            trimmed.equals("急上昇", ignoreCase = true) ->
+            stringResource(Res.string.shelf_trending)
+        else -> title
+    }
+}
+@Composable
+internal fun localizeShelfSubtitle(subtitle: String): String {
+    val trimmed = subtitle.trim()
+    return when {
+        trimmed.equals("TOP TUNES RIGHT NOW", ignoreCase = true) ||
+            trimmed.equals("Top tunes right now", ignoreCase = true) ||
+            trimmed.equals("Giai điệu hàng đầu hiện nay", ignoreCase = true) ||
+            trimmed.equals("注目の曲", ignoreCase = true) ->
+            stringResource(Res.string.shelf_top_tunes_right_now)
+        trimmed.equals("From the community", ignoreCase = true) ||
+            trimmed.equals("Từ cộng đồng", ignoreCase = true) ||
+            trimmed.equals("コミュニティより", ignoreCase = true) ->
+            stringResource(Res.string.shelf_from_the_community)
+        trimmed.equals("YouTube Charts", ignoreCase = true) ||
+            trimmed.equals("Bảng xếp hạng YouTube", ignoreCase = true) ||
+            trimmed.equals("YouTube チャート", ignoreCase = true) ->
+            stringResource(Res.string.shelf_youtube_charts)
+        else -> subtitle
+    }
+}
+
+@Composable
+internal fun localizeCardSubtitle(subtitle: String): String {
+    if (subtitle.isBlank()) return subtitle
+    val delimiter = " • "
+    val parts = subtitle.split(delimiter)
+    val songLabel = stringResource(Res.string.shelf_song_item)
+    val singleLabel = stringResource(Res.string.shelf_single)
+    val chartLabel = stringResource(Res.string.shelf_chart)
+    val playlistLabel = stringResource(Res.string.playlist)
+    val localizedParts = parts.map { part ->
+        val trimmed = part.trim()
+        val lower = trimmed.lowercase(Locale.ROOT)
+        when {
+            trimmed.equals("Song", ignoreCase = true) || trimmed.equals("Titre", ignoreCase = true) ||
+                trimmed.equals("Bài hát", ignoreCase = true) || trimmed.equals("曲", ignoreCase = true) -> songLabel
+            trimmed.equals("Single", ignoreCase = true) || trimmed.equals("Đĩa đơn", ignoreCase = true) ||
+                trimmed.equals("シングル", ignoreCase = true) -> singleLabel
+            trimmed.equals("Chart", ignoreCase = true) || trimmed.equals("Bảng xếp hạng", ignoreCase = true) ||
+                trimmed.equals("チャート", ignoreCase = true) -> chartLabel
+            trimmed.equals("Playlist", ignoreCase = true) || trimmed.equals("Danh sách phát", ignoreCase = true) ||
+                trimmed.equals("再生リスト", ignoreCase = true) -> playlistLabel
+            lower.endsWith(" views") || lower.endsWith(" view") || lower.endsWith(" lượt xem") ||
+                lower.endsWith(" 回視聴") || lower.endsWith("回視聴") -> {
+                val count = trimmed.substringBeforeLast(' ', "").trim()
+                if (count.any { it.isDigit() }) stringResource(Res.string.card_views_format, count) else part
+            }
+            lower.endsWith(" plays") || lower.endsWith(" play") || lower.endsWith(" lượt phát") ||
+                lower.endsWith(" 回再生") || lower.endsWith("回再生") -> {
+                val count = trimmed.substringBeforeLast(' ', "").trim()
+                if (count.any { it.isDigit() }) stringResource(Res.string.card_plays_format, count) else part
+            }
+            lower.endsWith(" songs") || lower.endsWith(" song") || lower.endsWith(" bài hát") ||
+                lower.endsWith(" 曲") || lower.endsWith("曲") -> {
+                val count = trimmed.substringBeforeLast(' ', "").trim()
+                if (count.any { it.isDigit() }) stringResource(Res.string.card_songs_format, count) else part
+            }
+            else -> part
+        }
+    }
+    return localizedParts.joinToString(delimiter)
+}
+
+@Composable
+private fun HeroShelf(
+    shelf: HomeShelf,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)? = null,
+    currentSong: Song? = null,
+    isPlaying: Boolean = false,
+) {
+    Column(Modifier.padding(bottom = 26.dp)) {
+        SectionHeader(shelf.title, shelf.subtitle)
+        // Measured rather than taken as a share of the parent, because the card
+        // has a ceiling as well as a fraction — see [heroCardWidth]. A fixed
+        // width is also the only one of the two the aspect ratio below can turn
+        // into a height, so the card keeps its shape however it was arrived at.
+        BoxWithConstraints {
+            val cardWidth = heroCardWidth(maxWidth)
+            LaunchShelfRow(
+                title = shelf.title,
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(shelf.items) { item ->
+                    HeroCard(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onLongPress = onItemLongPress?.let { { it(item) } },
+                        modifier = Modifier.width(cardWidth),
+                        isCurrent = item.matchesCurrentlyPlaying(currentSong),
+                        isPlaying = item.matchesCurrentlyPlaying(currentSong) && isPlaying,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A shelf's row whose cards may open their pages out of their artwork (see
+ * [rememberCardLaunch]): it is back where it was scrolled to when one of its
+ * cards' pages closes, for the page to land on the card.
+ */
+@Composable
+private fun LaunchShelfRow(
+    title: String,
+    contentPadding: PaddingValues,
+    horizontalArrangement: Arrangement.Horizontal,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) {
+    val state = rememberLaunchRowState(title)
+    val row = remember(title, state) { LaunchRow(title, state) }
+    CompositionLocalProvider(LocalLaunchRow provides row) {
+        ShelfRow(
+            contentPadding = contentPadding,
+            horizontalArrangement = horizontalArrangement,
+            state = state,
+            content = content,
+        )
+    }
+}
+
+/** Big card: artwork with the caption laid over a scrim, as on Listen Now. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HeroCard(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
+) {
+    val launch = rememberCardLaunch(item.launchKey(), item.thumbnailUrl, 18.dp)
+    Box(
+        modifier = modifier
+            .aspectRatio(HERO_CARD_RATIO)
+            .launchArt(launch)
+            .clip(RoundedCornerShape(18.dp))
+            .thumbnailBorder(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .longPressMenuClickable(onClick = launching(launch, onClick), onLongClick = onLongPress)
+            .contextClick(onLongPress),
+    ) {
+        AsyncImage(
+            model = item.thumbnailUrl.artworkAt(HEADER_ART_PX),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            onState = { launch?.shows(it) },
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomStart)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
+                    ),
+                )
+                .padding(start = 16.dp, end = 16.dp, top = 34.dp, bottom = 14.dp),
+        ) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = if (isCurrent) PlayingAccent else Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.subtitle.isNotBlank()) {
+                val displaySubtitle = localizeCardSubtitle(item.subtitle)
+                Text(
+                    text = displaySubtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.72f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * [leadingCard] rides at the head of the row, ahead of the content — the
+ * Library tab's "New playlist" tile, which belongs among the playlists rather
+ * than in a bar somewhere above them. [onItemLongPress] opens the album /
+ * playlist menu, and is null only where a card points at something with no
+ * track list behind it to act on.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Shelf(
+    shelf: HomeShelf,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)? = null,
+    leadingCard: (@Composable () -> Unit)? = null,
+    currentSong: Song? = null,
+    isPlaying: Boolean = false,
+) {
+    Column(Modifier.padding(bottom = 26.dp)) {
+        SectionHeader(shelf.title, shelf.subtitle)
+        LaunchShelfRow(
+            title = shelf.title,
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            leadingCard?.let { card -> item(key = "leading") { card() } }
+            items(shelf.items) { item ->
+                ShelfCard(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                    onLongPress = onItemLongPress?.let { { it(item) } },
+                    isCurrent = item.matchesCurrentlyPlaying(currentSong),
+                    isPlaying = item.matchesCurrentlyPlaying(currentSong) && isPlaying,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A card that isn't a thing yet — the dashed "New playlist" tile at the head
+ * of the Library's playlist row, sized to sit in line with the covers beside
+ * it rather than as a button bolted above them.
+ */
+@Composable
+internal fun NewShelfCard(
+    icon: ImageVector,
+    label: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.width(SHELF_CARD_WIDTH),
+    /** A full-colour mark drawn in place of [icon], for a card that stands for a brand. */
+    logo: DrawableResource? = null,
+) {
+    Column(
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (logo != null) {
+                // The mark is a disc with the bars cut out, so tinting it
+                // leaves the bars clear: white on dark, black on light.
+                Icon(
+                    painter = painterResource(logo),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(44.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * A device-folder card: mesh gradient in the folder's colours with its glyph
+ * on top. One composable for local music, WebDAV and SMB rather than three
+ * copies of the same box.
+ */
+@Composable
+private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector) {
+    val palette = remember { MeshPalette(colors) }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        MeshGradientBackground(
+            palette = palette,
+            trackKey = trackKey,
+            continuous = true,
+            blurRadius = 24.dp,
+        )
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(40.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun ShelfCard(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+    modifier: Modifier = Modifier.width(SHELF_CARD_WIDTH),
+    /** Set on a Library playlist card that's in [AppSettings.pinnedPlaylists][com.music.bitchord.data.settings.AppSettings.pinnedPlaylists]. */
+    isPinned: Boolean = false,
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
+) {
+    val launch = rememberCardLaunch(item.launchKey(), item.thumbnailUrl, 12.dp)
+    Column(
+        modifier = modifier
+            .longPressMenuClickable(onClick = launching(launch, onClick), onLongClick = onLongPress)
+            .contextClick(onLongPress),
+    ) {
+        when (item.browseId) {
+            "local:downloads" -> {
+                val palette = remember { MeshPalette(listOf(Color(0xFF1E3C72), Color(0xFF2A5298))) }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MeshGradientBackground(
+                        palette = palette,
+                        trackKey = "local:downloads",
+                        continuous = true,
+                        blurRadius = 24.dp,
+                    )
+                    Icon(
+                        imageVector = BitChordIcons.Download,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(40.dp),
+                    )
+                }
+            }
+            "local:all" -> ServiceCard(
+                colors = listOf(Color(0xFF134E5E), Color(0xFF71B280)),
+                trackKey = "local:all",
+                icon = Icons.Rounded.LibraryMusic,
+            )
+            "local:cache" -> ServiceCard(
+                colors = listOf(Color(0xFF42275A), Color(0xFF734B6D)),
+                trackKey = "local:cache",
+                icon = Icons.Rounded.Cached,
+            )
+            "local:webdav" -> ServiceCard(
+                colors = listOf(Color(0xFF3A1C71), Color(0xFFD76D77)),
+                trackKey = "local:webdav",
+                icon = Icons.Rounded.Folder,
+            )
+            "local:smb" -> ServiceCard(
+                colors = listOf(Color(0xFF0F2027), Color(0xFF2C5364)),
+                trackKey = "local:smb",
+                icon = Icons.Rounded.Storage,
+            )
+            else -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .launchArt(launch)
+                        .clip(RoundedCornerShape(12.dp))
+                        .thumbnailBorder(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    AsyncImage(
+                        model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        onState = { launch?.shows(it) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isPinned) {
+                Icon(
+                    imageVector = BitChordIcons.Pin,
+                    contentDescription = stringResource(Res.string.pinned),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        val displaySubtitle = localizeCardSubtitle(item.subtitle)
+        Text(
+            text = displaySubtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * A music video, as the web player lays one out: the thumbnail at its own
+ * 16:9 rather than cropped into a square, the title and credit under it. About
+ * as tall as the square cards, so a video shelf sits in the feed's rhythm.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun VideoShelfCard(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+    modifier: Modifier = Modifier.width(VIDEO_CARD_WIDTH),
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
+    titleColor: Color = MaterialTheme.colorScheme.onBackground,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+) {
+    Column(
+        modifier = modifier
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(VIDEO_ASPECT)
+                .clip(RoundedCornerShape(12.dp))
+                .thumbnailBorder(RoundedCornerShape(12.dp))
+                .background(placeholderColor),
+        ) {
+            AsyncImage(
+                // Video stills are not resizable googleusercontent art; the
+                // largest the row listed is already about card size.
+                model = item.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            // A podcast episode says how long it is, in the still's corner.
+            item.durationText?.let { duration ->
+                Text(
+                    text = duration,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(8.dp)
+                        .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = titleColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = localizeCardSubtitle(item.subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = subtitleColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A music video's frame. */
+const val VIDEO_ASPECT = 16f / 9f
+
+/** Wide enough that a 16:9 card stands about as tall as a square [SHELF_CARD_WIDTH] one. */
+val VIDEO_CARD_WIDTH = 248.dp
