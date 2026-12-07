@@ -13,21 +13,21 @@ import com.music.bitchord.data.model.artworkAt
 object PresenceLinks {
 
     /**
-     * Dial's own sleeve, for a track Discord cannot get a picture for.
+     * NiffMusic's own sleeve, for a track Discord cannot get a picture for.
      *
      * Discord only draws a picture that it can fetch over the web. A local
      * file's cover is a `content://` row on this phone, so Discord can never
      * see it. With no picture at all, Discord draws the icon of the presence's
      * application, and that application still has BitChord's logo. This makes
-     * sure that the card always shows Dial.
+     * sure that the card always shows NiffMusic.
      *
      * The link names one commit, not a branch: the file is there from the
      * moment the commit is pushed, and a merge (never a squash) keeps the
      * commit for good. The other two designs (icon, wordmark) sit beside it in `docs/discord/`.
      */
     const val PLACEHOLDER_ART_URL =
-        "https://raw.githubusercontent.com/steeben/Dial/" +
-            "0c2e1ddf39a1a71292cebe4893535b7fdacc6a66/docs/discord/presence-art-night.png"
+        "https://raw.githubusercontent.com/kaidencrawford22-source/NiffMusic/" +
+            "09196b05a7d2c92578b875bae987784b9094059f/docs/discord/presence-art-night.png"
 
     /** Discord draws the sleeve at roughly 96dp; 480px covers it on any density. */
     const val ART_PX = 480
