@@ -22,10 +22,10 @@
 
 <div align="center">
 
-<img src="docs/screenshots/home.png" width="24%" alt="Home: the dial" />
-<img src="docs/screenshots/player.png" width="24%" alt="Player: now playing" />
-<img src="docs/screenshots/player-2.png" width="24%" alt="Player: lyrics" />
-<img src="docs/screenshots/player-3.png" width="24%" alt="Player: another view" />
+<img src="docs/screenshots/homepage.jpg" width="24%" alt="Home: the dial" />
+<img src="docs/screenshots/player1.jpg" width="24%" alt="Player: now playing" />
+<img src="docs/screenshots/player2.jpg" width="24%" alt="Player: lyrics" />
+<img src="docs/screenshots/player3.jpg" width="24%" alt="Player: another view" />
 
 </div>
 
