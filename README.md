@@ -34,8 +34,9 @@
 ## Features
 
 ### Home
-- **Explore.** Moods and genres below the dials, with the ones you care about pinned to the top.
+- **Explore.** Moods and genres below the dials.
 - **For You.** New releases, recents and recommendations.
+- **Radio.** Start a station from any song, artist or mood.
 
 ### Library
 - **One library.** Your YouTube Music library, uploads, device files, downloads and Spotify together.
@@ -48,6 +49,18 @@
 - **Canvas.** Spotify Canvas video behind compact controls.
 - **Queue.** What's next, with the controls still in reach.
 - **Sideways.** Video on the left, lyrics on the right.
+- **Sleep timer.** Stop the music after a set time.
+- **Crossfade and gapless.** Smooth transitions, or none at all.
+- **Skip silence.** Jump over the quiet gaps in live sets and podcasts.
+- **Sound your way.** Equalizer, spatial audio and loudness normalisation.
+- **Bit-perfect output.** Straight to a USB DAC when you want it.
+
+### More
+- **Listen Together.** Host or join a party and play the same music with friends, in time.
+- **Scrobbling.** Last.fm and ListenBrainz.
+- **Discord presence.** What you're playing, on your profile.
+- **Widgets and casting.** Home-screen controls, and cast to your speakers.
+- **Podcasts.** Shows, episodes, subscriptions and RSS feeds.
 
 ### Spotify
 - **Spotify as a real source.** With the on-device engine enabled, Spotify rows play Spotify audio. Without it they still find another source by matching.
