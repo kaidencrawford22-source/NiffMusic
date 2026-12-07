@@ -34,9 +34,6 @@
 ## Features
 
 ### Home
-- **Mixes dial.** A page of mixes from Spotify and YouTube Music, one swipe away.
-- **Artist dial.** The artists you pin and play most.
-- **I'm Feeling Lucky.** A die that starts a radio from something you've liked or played lately.
 - **Explore.** Moods and genres below the dials, with the ones you care about pinned to the top.
 - **For You.** New releases, recents and recommendations.
 
