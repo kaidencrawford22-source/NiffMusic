@@ -34,7 +34,7 @@
 ## Features
 
 ### Home
-- **Explore.** Moods and genres below the dials.
+- **Explore.** Moods and genres.
 - **For You.** New releases, recents and recommendations.
 - **Radio.** Start a station from any song, artist or mood.
 
@@ -63,7 +63,7 @@
 - **Podcasts.** Shows, episodes, subscriptions and RSS feeds.
 
 ### Spotify
-- **Spotify as a real source.** With the on-device engine enabled, Spotify rows play Spotify audio. Without it they still find another source by matching.
+- **Spotify as a audio source.** With the on-device engine enabled, Spotify rows play Spotify audio. Without it they still find another source by matching.
 - **Play counts and listeners.** Song rows show YouTube Music's play counts or Spotify's exact ones, and artist pages show subscribers and monthly listeners.
 
 ### Sync and backup
